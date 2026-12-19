@@ -1,0 +1,86 @@
+# ============================================================================
+# Secrets and environment files - NEVER commit real credentials
+# ============================================================================
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.env.compose.local
+.env.local
+.env.production
+.env.staging
+
+# Private keys, certificates, SSH and cloud credentials
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+.ssh/
+.aws/
+.azure/
+.gcp/
+credentials
+credentials.json
+service-account*.json
+*.code-workspace
+
+# Tokens / local secret notes
+*.token
+token.txt
+secrets.txt
+dockerhub.txt
+.npmrc
+.netrc
+
+# ============================================================================
+# Node.js / frontend build output
+# ============================================================================
+node_modules/
+**/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================================
+# Rust / backend build output
+# ============================================================================
+backend/target/
+target/
+**/*.rs.bk
+
+# ============================================================================
+# Local runtime / logs / temporary files
+# ============================================================================
+*.log
+*.pid
+*.seed
+.env.bak
+docker-compose.override.yml
+tmp/
+temp/
+.cache/
+
+# ============================================================================
+# Editors / operating systems
+# ============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

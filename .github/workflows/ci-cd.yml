@@ -1,0 +1,289 @@
+name: CI/CD - Build, Ship & Deploy (ShipFast)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_tag:
+        description: "Existing immutable image tag to deploy (e.g. sha-1a2b3c4). Leave empty for a normal build + deploy."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+  BACKEND_REPO: shipfast-backend
+  FRONTEND_REPO: shipfast-frontend
+  APP_DIR: /opt/shipfast
+
+jobs:
+  validate:
+    name: Validate - lint & unit tests
+    if: github.event_name != 'workflow_dispatch' || inputs.rollback_tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22.24.0 (frontend checks)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend - install, lint and unit tests
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+
+      - name: Backend - cargo fmt check (pinned Rust 1.94.1 container)
+        run: |
+          docker run --rm -v "$PWD/backend:/src" -w /src rust:1.94.1-alpine3.23 \
+            sh -c "rustup component add rustfmt >/dev/null 2>&1 && cargo fmt --check"
+          echo "Backend formatting check passed."
+
+  build-and-push:
+    name: Build & push - immutable SHA tags
+    needs: validate
+    if: github.event_name != 'workflow_dispatch' || inputs.rollback_tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Compute immutable image tags (Git commit SHA)
+        id: meta
+        run: |
+          set -euo pipefail
+          SHORT_SHA="sha-${GITHUB_SHA::7}"
+          NS="${DOCKERHUB_USERNAME:-shipfast-local}"
+          echo "image_tag=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          {
+            echo "backend_tags<<EOF"
+            echo "${NS}/${BACKEND_REPO}:${SHORT_SHA}"
+            echo "${NS}/${BACKEND_REPO}:sha-${GITHUB_SHA}"
+            if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+              echo "${NS}/${BACKEND_REPO}:latest"
+            fi
+            echo "EOF"
+            echo "frontend_tags<<EOF"
+            echo "${NS}/${FRONTEND_REPO}:${SHORT_SHA}"
+            echo "${NS}/${FRONTEND_REPO}:sha-${GITHUB_SHA}"
+            if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+              echo "${NS}/${FRONTEND_REPO}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "Immutable deploy tag: ${SHORT_SHA} (full commit ${GITHUB_SHA})"
+
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.backend_tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.image_tag }}
+            org.opencontainers.image.title=shipfast-backend
+
+      - name: Build & push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.frontend_tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.image_tag }}
+            org.opencontainers.image.title=shipfast-frontend
+
+      - name: Publish image summary
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          NS="${DOCKERHUB_USERNAME:-shipfast-local}"
+          {
+            echo "### Images built for commit \`${GITHUB_SHA}\`"
+            echo ""
+            echo "| Image | Immutable tag (deploy artefact) | Additional tags |"
+            echo "|---|---|---|"
+            echo "| \`${NS}/${BACKEND_REPO}\` | \`${IMAGE_TAG}\` | \`sha-${GITHUB_SHA}\`$([ "${GITHUB_EVENT_NAME}" != "pull_request" ] && echo ', `latest`') |"
+            echo "| \`${NS}/${FRONTEND_REPO}\` | \`${IMAGE_TAG}\` | \`sha-${GITHUB_SHA}\`$([ "${GITHUB_EVENT_NAME}" != "pull_request" ] && echo ', `latest`') |"
+            echo ""
+            echo "Deployment always references the immutable \`${IMAGE_TAG}\` tag - never \`:latest\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy - EC2 (pull exact SHA images, health-gated)
+    needs: build-and-push
+    if: |
+      always() &&
+      github.event_name != 'pull_request' &&
+      (
+        needs.build-and-push.result == 'success' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_tag != '')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      ROLLBACK_TAG: ${{ inputs.rollback_tag }}
+      BUILT_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag (immutable SHA tags only)
+        id: release
+        run: |
+          set -euo pipefail
+          TAG="${ROLLBACK_TAG:-$BUILT_TAG}"
+          if ! printf '%s' "$TAG" | grep -Eq '^sha-[0-9a-f]{7}([0-9a-f]{33})?$'; then
+            echo "ERROR: refusing to deploy '${TAG}' - only immutable sha-<commit> tags are allowed." >&2
+            exit 1
+          fi
+          if [ -n "${ROLLBACK_TAG}" ]; then MODE="rollback"; else MODE="release"; fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "Deploy mode: ${MODE} | IMAGE_TAG=${TAG}"
+
+      - name: Register explicit secret masks
+        run: |
+          if [ -n "${EC2_HOST:-}" ]; then echo "::add-mask::${EC2_HOST}"; fi
+          if [ -n "${POSTGRES_PASSWORD:-}" ]; then echo "::add-mask::${POSTGRES_PASSWORD}"; fi
+          echo "GitHub Actions masks all secrets.* values automatically; no secret value is ever echoed."
+
+      - name: Configure SSH key and pin EC2 host key
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' | sed '/^$/d' > "$HOME/.ssh/ec2_deploy_key"
+          chmod 600 "$HOME/.ssh/ec2_deploy_key"
+          ssh-keygen -y -f "$HOME/.ssh/ec2_deploy_key" > /dev/null
+          ssh-keyscan -T 10 -H "$EC2_HOST" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          sort -u -o "$HOME/.ssh/known_hosts" "$HOME/.ssh/known_hosts"
+          echo "SSH deploy key installed and EC2 host key recorded."
+
+      - name: Sync docker-compose.yml and deploy scripts to EC2
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "mkdir -p $APP_DIR/scripts && chmod 755 $APP_DIR $APP_DIR/scripts"
+          scp -q "${SSH_OPTS[@]}" docker-compose.yml "$EC2_USER@$EC2_HOST:$APP_DIR/docker-compose.yml"
+          scp -q "${SSH_OPTS[@]}" scripts/deploy-remote.sh scripts/verify-health.sh "$EC2_USER@$EC2_HOST:$APP_DIR/scripts/"
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "chmod 755 $APP_DIR/scripts/deploy-remote.sh $APP_DIR/scripts/verify-health.sh"
+          echo "Synced docker-compose.yml, deploy-remote.sh and verify-health.sh to $APP_DIR"
+
+      - name: Write runtime .env on EC2 from Secrets (never printed)
+        env:
+          IMAGE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)
+          ENV_FILE="$(mktemp)"
+          chmod 600 "$ENV_FILE"
+          trap 'rm -f "$ENV_FILE"' EXIT
+          {
+            printf 'BACKEND_IMAGE=%s/shipfast-backend\n' "$DOCKERHUB_USERNAME"
+            printf 'FRONTEND_IMAGE=%s/shipfast-frontend\n' "$DOCKERHUB_USERNAME"
+            printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG"
+            printf 'DEPLOY_RUN_ID=%s\n' "${GITHUB_RUN_ID}"
+            printf 'DEPLOY_ACTOR=%s\n' "${GITHUB_ACTOR}"
+            printf 'HTTP_PORT=80\n'
+            printf 'POSTGRES_DB=%s\n' "$POSTGRES_DB"
+            printf 'POSTGRES_USER=%s\n' "$POSTGRES_USER"
+            printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
+            printf 'APP_ENV=development\n'
+            printf 'SESSION_COOKIE_NAME=nexora_session\n'
+            printf 'SESSION_COOKIE_SECURE=false\n'
+            printf 'SESSION_TTL_HOURS=24\n'
+            printf 'TRUST_PROXY_HEADERS=true\n'
+            printf 'RUST_LOG=info\n'
+          } > "$ENV_FILE"
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "umask 077 && cat > $APP_DIR/.env && chmod 600 $APP_DIR/.env" < "$ENV_FILE"
+          echo "Runtime .env written to $APP_DIR/.env (mode 0600) for IMAGE_TAG=$IMAGE_TAG"
+
+      - name: Pull SHA-tagged images and recreate stack on EC2
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "APP_DIR=$APP_DIR bash $APP_DIR/scripts/deploy-remote.sh"
+
+      - name: Post-deploy health gate (container health + HTTP checks)
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "APP_DIR=$APP_DIR HEALTH_TIMEOUT=150 bash $APP_DIR/scripts/verify-health.sh"
+
+      - name: External smoke test through EC2 public endpoint
+        run: |
+          set -euo pipefail
+          for path in /healthz /ready /; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 --retry 3 --retry-delay 3 "http://${EC2_HOST}${path}")"
+            echo "GET ${path} via public EC2 endpoint -> HTTP ${code}"
+            [ "$code" = "200" ]
+          done
+
+      - name: Prune dangling images on EC2 (keeps tagged rollback images)
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)
+          ssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "docker image prune -f"
+
+      - name: Write deployment summary
+        if: always()
+        env:
+          IMAGE_TAG: ${{ steps.release.outputs.tag }}
+          MODE: ${{ steps.release.outputs.mode }}
+        run: |
+          {
+            echo "### Deployment ${MODE:-unknown} - \`${IMAGE_TAG:-unresolved}\`"
+            echo ""
+            echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Images: \`${DOCKERHUB_USERNAME}/shipfast-backend:${IMAGE_TAG:-unresolved}\`, \`${DOCKERHUB_USERNAME}/shipfast-frontend:${IMAGE_TAG:-unresolved}\`"
+            echo "- Rollback command: \`gh workflow run ci-cd.yml -f rollback_tag=<previous sha-tag>\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove deploy key from runner
+        if: always()
+        run: rm -f "$HOME/.ssh/ec2_deploy_key"

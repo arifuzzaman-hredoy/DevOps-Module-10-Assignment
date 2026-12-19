@@ -1,0 +1,19 @@
+# =============================================================================
+# LOCAL DEVELOPMENT / BUILD OVERRIDE - never copied to EC2 by the CD pipeline.
+#
+# Usage (from the repository root, with .env present):
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
+#
+# Keeping `build:` out of docker-compose.yml guarantees the production host only
+# ever pulls pre-built, SHA-tagged images from Docker Hub.
+# =============================================================================
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile

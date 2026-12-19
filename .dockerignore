@@ -1,0 +1,31 @@
+# Root .dockerignore - defense in depth.
+# The real build contexts are ./backend and ./frontend (each has its own .dockerignore).
+
+.git
+.gitignore
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.ppk
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/.ssh
+**/.aws
+**/node_modules
+**/target
+**/dist
+**/coverage
+docs
+screenshots
+docker-compose*.yml
+README.md
+LICENSE
+scripts
+*.log

@@ -1,0 +1,27 @@
+# Never send secrets, keys, VCS metadata, docs or build artifacts to the builder.
+.git
+.gitignore
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.ssh
+.aws
+Dockerfile
+.dockerignore
+README.md
+target
+node_modules
+coverage
+*.log
+*.swp
+.DS_Store
+Thumbs.db
