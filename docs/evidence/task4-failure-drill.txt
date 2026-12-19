@@ -1,0 +1,229 @@
+TASK 4 / Q4.1 - FAILURE DRILL: DELIBERATE BACKEND STARTUP PANIC (RUN 4)
+=======================================================================
+Repository : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment
+Run URL    : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514184447
+Run ID     : 50514184447   Event: push   Branch: main
+Commit     : a200f590387c7cba90a144fc7f9d2310186d1a34
+Status     : completed / failure
+Created    : 2026-12-19T16:58:04Z
+Started    : 2026-12-19T16:58:04Z
+Updated    : 2026-12-19T17:00:49Z
+Total wall : 165s (2m 45s)  (createdAt -> updatedAt, includes queue time)
+
+Commit a200f59 adds panic!("deliberate Q4.1 startup failure drill") at the top of main() in backend/src/main.rs. CI (validate + build-and-push) SUCCEEDS and publishes broken images tagged sha-a200f59; the deploy job must catch the failure.
+
+Job & step durations (source: GitHub Actions run/job/step timestamps, UTC):
+  JOB  Validate - lint & unit tests  |  completed / success  |  23s  |  started 2026-12-19T16:58:09Z  completed 2026-12-19T16:58:32Z
+       1. Set up job                                                               completed   success   0s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Node.js 22.24.0 (frontend checks)                                 completed   success   0s
+       4. Frontend - install, lint and unit tests                                  completed   success   5s
+       5. Backend - cargo fmt check (pinned Rust 1.94.1 container)                 completed   success   14s
+       9. Post Set up Node.js 22.24.0 (frontend checks)                            completed   success   0s
+      10. Post Checkout repository                                                 completed   success   1s
+      11. Complete job                                                             completed   success   0s
+
+  JOB  Build & push - immutable SHA tags  |  completed / success  |  92s (1m 32s)  |  started 2026-12-19T16:58:39Z  completed 2026-12-19T17:00:11Z
+       1. Set up job                                                               completed   success   3s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Docker Buildx                                                     completed   success   11s
+       4. Compute immutable image tags (Git commit SHA)                            completed   success   0s
+       5. Log in to Docker Hub                                                     completed   success   1s
+       6. Build & push backend image                                               completed   success   57s
+       7. Build & push frontend image                                              completed   success   10s
+       8. Publish image summary                                                    completed   success   0s
+      12. Post Build & push frontend image                                         completed   success   2s
+      13. Post Build & push backend image                                          completed   success   1s
+      14. Post Log in to Docker Hub                                                completed   success   1s
+      15. Post Set up Docker Buildx                                                completed   success   3s
+      16. Post Checkout repository                                                 completed   success   0s
+      17. Complete job                                                             completed   success   0s
+
+  JOB  Deploy - EC2 (pull exact SHA images, health-gated)  |  completed / failure  |  31s  |  started 2026-12-19T17:00:17Z  completed 2026-12-19T17:00:48Z
+       1. Set up job                                                               completed   success   1s
+       2. Checkout repository                                                      completed   success   1s
+       3. Resolve release tag (immutable SHA tags only)                            completed   success   0s
+       4. Register explicit secret masks                                           completed   success   0s
+       5. Configure SSH key and pin EC2 host key                                   completed   success   2s
+       6. Sync docker-compose.yml and deploy scripts to EC2                        completed   success   15s
+       7. Write runtime .env on EC2 from Secrets (never printed)                   completed   success   3s
+       8. Pull SHA-tagged images and recreate stack on EC2                         completed   failure   7s
+       9. Post-deploy health gate (container health + HTTP checks)                 completed   skipped   0s
+      10. External smoke test through EC2 public endpoint                          completed   skipped   0s
+      11. Prune dangling images on EC2 (keeps tagged rollback images)              completed   skipped   0s
+      12. Write deployment summary                                                 completed   success   0s
+      13. Remove deploy key from runner                                            completed   success   0s
+      26. Post Checkout repository                                                 completed   success   1s
+      27. Complete job                                                             completed   success   0s
+
+
+================================================================================
+A. DEPLOY JOB FAILURE (GitHub Actions log excerpt, job "Deploy - EC2", step 8
+   "Pull SHA-tagged images and recreate stack on EC2", timestamps UTC)
+================================================================================
+17:00:39.565 ^[[36;1mset -euo pipefail^[[0m
+17:00:39.565 ^[[36;1mSSH_OPTS=(-i "$HOME/.ssh/ec2_deploy_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o ConnectTimeout=15)^[[0m
+17:00:39.565 ^[[36;1mssh "${SSH_OPTS[@]}" "$EC2_USER@$EC2_HOST" "APP_DIR=$APP_DIR bash $APP_DIR/scripts/deploy-remote.sh"^[[0m
+17:00:39.570 shell: /usr/bin/bash -e {0}
+17:00:39.570 env:
+17:00:39.570 DOCKERHUB_USERNAME: ***
+17:00:39.570 BACKEND_REPO: shipfast-backend
+17:00:39.570 FRONTEND_REPO: shipfast-frontend
+17:00:39.570 APP_DIR: /opt/shipfast
+17:00:39.570 EC2_HOST: ***
+17:00:39.570 EC2_USER: ***
+17:00:39.570 EC2_SSH_KEY: ***
+17:00:39.570 POSTGRES_DB: ***
+17:00:39.571 POSTGRES_USER: ***
+17:00:39.571 POSTGRES_PASSWORD: ***
+17:00:39.571 ROLLBACK_TAG: 
+17:00:39.571 BUILT_TAG: sha-a200f59
+17:00:39.571 ##[endgroup]
+17:00:41.998 Deploying immutable tag: sha-a200f59
+17:00:41.998 backend  -> ***/shipfast-backend:sha-a200f59
+17:00:41.998 frontend -> ***/shipfast-frontend:sha-a200f59
+17:00:42.094 Image ***/shipfast-frontend:sha-a200f59 Pulling 
+17:00:42.094 Image ***/shipfast-backend:sha-a200f59 Pulling 
+17:00:44.278 666d693e86a4 Pulling fs layer 0B
+17:00:44.278 d9bbd50eb93d Pulling fs layer 0B
+17:00:44.278 a6149ef9330e Pulling fs layer 0B
+17:00:44.278 7afb425babf4 Pulling fs layer 0B
+17:00:44.279 6a0ac1617861 Pulling fs layer 0B
+17:00:44.279 a59fda7b685c Pulling fs layer 0B
+17:00:44.279 21179318df10 Pulling fs layer 0B
+17:00:44.279 d27683448c0c Pulling fs layer 0B
+17:00:44.279 80e1316c58de Pulling fs layer 0B
+17:00:44.280 7d12c1855577 Pulling fs layer 0B
+17:00:44.280 bc129b56f77e Pulling fs layer 0B
+17:00:44.300 d27683448c0c Already exists 0B
+17:00:44.469 80e1316c58de Already exists 0B
+17:00:44.469 7d12c1855577 Already exists 0B
+17:00:44.469 d9bbd50eb93d Already exists 0B
+17:00:44.469 6a0ac1617861 Already exists 0B
+17:00:44.469 21179318df10 Already exists 0B
+17:00:44.469 bc129b56f77e Already exists 0B
+17:00:44.469 666d693e86a4 Already exists 0B
+17:00:44.469 a6149ef9330e Already exists 0B
+17:00:44.469 7afb425babf4 Already exists 0B
+17:00:44.469 a59fda7b685c Already exists 0B
+17:00:44.469 bc129b56f77e Pull complete 0B
+17:00:44.469 666d693e86a4 Pull complete 0B
+17:00:44.602 44136fa355b3 Already exists 0B
+17:00:44.786 d5bc2eca4b90 Pulling fs layer 0B
+17:00:44.786 74c614fb2c68 Pulling fs layer 0B
+17:00:44.787 98a81e8e9e63 Pulling fs layer 0B
+17:00:44.787 dc2c6d093f8a Pulling fs layer 0B
+17:00:44.802 74c614fb2c68 Already exists 0B
+17:00:44.802 98a81e8e9e63 Already exists 0B
+17:00:44.803 dc2c6d093f8a Already exists 0B
+17:00:44.902 44136fa355b3 Already exists 0B
+17:00:45.302 d5bc2eca4b90 Download complete 0B
+17:00:45.307 d5bc2eca4b90 Pull complete 0B
+17:00:45.497 326009b570f9 Download complete 0B
+17:00:45.504 Image ***/shipfast-backend:sha-a200f59 Pulled 
+17:00:45.645 6e6905d23c16 Download complete 0B
+17:00:45.666 Image ***/shipfast-frontend:sha-a200f59 Pulled 
+17:00:45.892 Container shipfast-db-1 Running 
+17:00:45.892 Container shipfast-frontend-1 Stopping 
+17:00:46.061 Container shipfast-frontend-1 Stopped 
+17:00:46.061 Container shipfast-backend-1 Recreate 
+17:00:46.316 Container shipfast-backend-1 Recreated 
+17:00:46.316 Container shipfast-frontend-1 Recreate 
+17:00:46.427 Container shipfast-frontend-1 Recreated 
+17:00:46.427 Container shipfast-db-1 Waiting 
+17:00:46.428 Container shipfast-db-1 Healthy 
+17:00:46.428 Container shipfast-backend-1 Starting 
+17:00:46.653 Container shipfast-backend-1 Started 
+17:00:46.653 Container shipfast-backend-1 Waiting 
+17:00:46.770 Container shipfast-backend-1 Error dependency backend failed to start
+17:00:46.770 Container shipfast-frontend-1 not started: condition "service_healthy" of service "backend" not met 
+17:00:46.770 dependency failed to start: container shipfast-backend-1 is unhealthy
+17:00:46.779 ##[error]Process completed with exit code 1.
+
+Job conclusion: deploy = failure (step 8 exited with code 1). Steps 9-11 (post-deploy
+health gate, external smoke test, prune) were therefore skipped; step 12 (deployment
+summary) ran because it is marked if: always().
+
+================================================================================
+B. PRODUCTION STATE ON EC2 WHILE BROKEN (captured via SSH right after the failed run)
+================================================================================
+$ cd /opt/shipfast && docker compose ps -a --format "table {{.Name}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+NAME                  IMAGE                                      STATUS                           PORTS
+shipfast-backend-1    hredoy404x/shipfast-backend:sha-a200f59    Restarting (101) 9 seconds ago   
+shipfast-db-1         postgres:16.16-alpine3.23                  Up 19 minutes (healthy)          5432/tcp
+shipfast-frontend-1   hredoy404x/shipfast-frontend:sha-a200f59   Created
+
+$ docker ps -a --filter name=shipfast --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+NAMES                 IMAGE                                      STATUS
+shipfast-frontend-1   hredoy404x/shipfast-frontend:sha-a200f59   Created
+shipfast-backend-1    hredoy404x/shipfast-backend:sha-a200f59    Restarting (101) 11 seconds ago
+shipfast-db-1         postgres:16.16-alpine3.23                  Up 19 minutes (healthy)
+
+$ cat /opt/shipfast/release.json
+{
+  "image_tag": "sha-dde2669",
+  "git_revision": "dde2669d422271339af92b65d270c19538d98a39",
+  "deployed_at": "2026-12-19T16:57:13Z",
+  "github_run_id": "50513767087",
+  "deployed_by": "arifuzzaman-hredoy"
+}
+
+NOTE: release.json still describes the last SUCCESSFUL deploy (sha-dde2669, run 50513767087)
+because deploy-remote.sh exits on the failed "docker compose up" before rewriting it. The
+files on disk (.env, compose) and the created containers already reference the new broken
+tag sha-a200f59.
+
+$ cd /opt/shipfast && docker compose logs --no-color --tail 12 backend
+backend-1  | 
+backend-1  | thread 'main' (1) panicked at src/main.rs:23:5:
+backend-1  | deliberate Q4.1 startup failure drill
+backend-1  | note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+backend-1  | 
+backend-1  | thread 'main' (1) panicked at src/main.rs:23:5:
+backend-1  | deliberate Q4.1 startup failure drill
+backend-1  | note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+backend-1  | 
+backend-1  | thread 'main' (1) panicked at src/main.rs:23:5:
+backend-1  | deliberate Q4.1 startup failure drill
+backend-1  | note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+$ docker inspect shipfast-backend-1 --format "state={{.State.Status}} exitcode={{.State.ExitCode}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}"
+state=restarting exitcode=101 restarts=11 health=unhealthy
+
+$ docker inspect shipfast-frontend-1 --format "state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}"
+state=created health=none
+
+================================================================================
+C. PUBLIC ENDPOINT WHILE BROKEN (curl from outside AWS, 2026-12-19 ~17:01 UTC)
+================================================================================
+  GET /healthz -> HTTP 000 time=2.787410s
+  GET /ready -> HTTP 000 time=2.762863s
+  GET / -> HTTP 000 time=2.782214s
+  HTTP 000 = no response. The frontend container is in state "Created" and was never started
+  because its depends_on condition (service_healthy on backend) was not met, so nothing is
+  listening on port 80. The site is DOWN while the broken release is in place.
+
+================================================================================
+D. DOCKER HUB TAGS AFTER THE BROKEN CI RUN (CI passed and pushed the broken image)
+================================================================================
+  hredoy404x/shipfast-backend:
+    latest                                         digest=sha256:bdfa5618ad7ae2542c489be0c1b8ec520f5cddfcee2387ca23737161236dd3c3  last_updated=19/12/2026 4:59:50 PM
+    sha-a200f590387c7cba90a144fc7f9d2310186d1a34   digest=sha256:bdfa5618ad7ae2542c489be0c1b8ec520f5cddfcee2387ca23737161236dd3c3  last_updated=19/12/2026 4:59:49 PM
+    sha-a200f59                                    digest=sha256:bdfa5618ad7ae2542c489be0c1b8ec520f5cddfcee2387ca23737161236dd3c3  last_updated=19/12/2026 4:59:47 PM
+    sha-dde2669d422271339af92b65d270c19538d98a39   digest=sha256:884c0a9986d055f47f0dcd6e1a443dc28e6298e0ad40776a63c2c9449a3f55eb  last_updated=19/12/2026 4:55:56 PM
+    sha-dde2669                                    digest=sha256:884c0a9986d055f47f0dcd6e1a443dc28e6298e0ad40776a63c2c9449a3f55eb  last_updated=19/12/2026 4:55:54 PM
+    sha-bdfdc9c68827b64a76979bcb4211aa52fb3bda30   digest=sha256:2667d7a1325cb78540917e2e36ece005c9ae9f48c9c23101283db6324cf4f297  last_updated=19/12/2026 4:50:49 PM
+    sha-bdfdc9c                                    digest=sha256:2667d7a1325cb78540917e2e36ece005c9ae9f48c9c23101283db6324cf4f297  last_updated=19/12/2026 4:50:47 PM
+    sha-2cef9808565e97995da2b8c13c343ad753239262   digest=sha256:ddeedbd61cfceb44259cd6c385b1d0501e0068ac6214a0c0cafa86590723eee7  last_updated=19/12/2026 4:42:15 PM
+    sha-2cef980                                    digest=sha256:ddeedbd61cfceb44259cd6c385b1d0501e0068ac6214a0c0cafa86590723eee7  last_updated=19/12/2026 4:42:13 PM
+  hredoy404x/shipfast-frontend:
+    latest                                         digest=sha256:c1ba771709c7ed73eb61e6145c03effa3437ef6bd4b68c7025cbfccdecbebfa2  last_updated=19/12/2026 5:00:01 PM
+    sha-a200f590387c7cba90a144fc7f9d2310186d1a34   digest=sha256:c1ba771709c7ed73eb61e6145c03effa3437ef6bd4b68c7025cbfccdecbebfa2  last_updated=19/12/2026 4:59:58 PM
+    sha-a200f59                                    digest=sha256:c1ba771709c7ed73eb61e6145c03effa3437ef6bd4b68c7025cbfccdecbebfa2  last_updated=19/12/2026 4:59:56 PM
+    sha-dde2669d422271339af92b65d270c19538d98a39   digest=sha256:4af0e6a6362f3a8fbdc3f1b41e23ab189d7829252d3b5e2d3f5e1d1be30e7999  last_updated=19/12/2026 4:56:19 PM
+    sha-dde2669                                    digest=sha256:4af0e6a6362f3a8fbdc3f1b41e23ab189d7829252d3b5e2d3f5e1d1be30e7999  last_updated=19/12/2026 4:56:17 PM
+    sha-bdfdc9c68827b64a76979bcb4211aa52fb3bda30   digest=sha256:86ea4364c11e4496319100da5e3f08b20f5b5c0d1b0f390284aaf8b1faf9922c  last_updated=19/12/2026 4:51:54 PM
+    sha-bdfdc9c                                    digest=sha256:86ea4364c11e4496319100da5e3f08b20f5b5c0d1b0f390284aaf8b1faf9922c  last_updated=19/12/2026 4:51:52 PM
+    sha-2cef9808565e97995da2b8c13c343ad753239262   digest=sha256:7e26a6b8bc6ebbf77dccf7b42cc8b075340d9495c3a8ed0e686bd93575f46fb4  last_updated=19/12/2026 4:42:32 PM
+    sha-2cef980                                    digest=sha256:7e26a6b8bc6ebbf77dccf7b42cc8b075340d9495c3a8ed0e686bd93575f46fb4  last_updated=19/12/2026 4:42:31 PM
+    local-dev                                      digest=sha256:cec990b46d797bb9792dc744bece1ba6b41553fb3a7c7cb95d5448f19b3e7df4  last_updated=19/12/2026 4:24:34 PM

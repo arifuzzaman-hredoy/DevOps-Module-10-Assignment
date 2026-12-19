@@ -1,0 +1,59 @@
+TASK 4 / Q4.1 - PIPELINE ROLLBACK: gh workflow run ci-cd.yml -f rollback_tag=sha-dde2669
+========================================================================================
+Repository : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment
+Run URL    : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514730903
+Run ID     : 50514730903   Event: workflow_dispatch   Branch: main
+Commit     : a200f590387c7cba90a144fc7f9d2310186d1a34
+Status     : completed / success
+Created    : 2026-12-19T17:03:08Z
+Started    : 2026-12-19T17:03:08Z
+Updated    : 2026-12-19T17:04:08Z
+Total wall : 60s (1m 0s)  (createdAt -> updatedAt, includes queue time)
+
+Manual invocation: gh workflow run ci-cd.yml -f rollback_tag=sha-dde2669 --ref main (dispatched 2026-12-19T17:03:08Z). validate and build-and-push are skipped; only the deploy job runs and deploys the previous immutable tag sha-dde2669 pulled from Docker Hub - no rebuild.
+
+Job & step durations (source: GitHub Actions run/job/step timestamps, UTC):
+  JOB  Deploy - EC2 (pull exact SHA images, health-gated)  |  completed / success  |  44s  |  started 2026-12-19T17:03:24Z  completed 2026-12-19T17:04:08Z
+       1. Set up job                                                               completed   success   2s
+       2. Checkout repository                                                      completed   success   1s
+       3. Resolve release tag (immutable SHA tags only)                            completed   success   1s
+       4. Register explicit secret masks                                           completed   success   0s
+       5. Configure SSH key and pin EC2 host key                                   completed   success   2s
+       6. Sync docker-compose.yml and deploy scripts to EC2                        completed   success   10s
+       7. Write runtime .env on EC2 from Secrets (never printed)                   completed   success   2s
+       8. Pull SHA-tagged images and recreate stack on EC2                         completed   success   10s
+       9. Post-deploy health gate (container health + HTTP checks)                 completed   success   8s
+      10. External smoke test through EC2 public endpoint                          completed   success   1s
+      11. Prune dangling images on EC2 (keeps tagged rollback images)              completed   success   2s
+      12. Write deployment summary                                                 completed   success   0s
+      13. Remove deploy key from runner                                            completed   success   0s
+      26. Post Checkout repository                                                 completed   success   0s
+      27. Complete job                                                             completed   success   0s
+
+  JOB  Validate - lint & unit tests  |  completed / skipped  |  n/a  |  started 2026-12-19T17:03:10Z  completed 2026-12-19T17:03:09Z
+
+  JOB  Build & push - immutable SHA tags  |  completed / skipped  |  0s  |  started 2026-12-19T17:03:10Z  completed 2026-12-19T17:03:10Z
+
+
+================================================================================
+A. STATE IMMEDIATELY AFTER THE ROLLBACK RUN (17:04 UTC)
+================================================================================
+$ cat /opt/shipfast/release.json
+{
+  "image_tag": "sha-dde2669",
+  "git_revision": "dde2669d422271339af92b65d270c19538d98a39",
+  "deployed_at": "2026-12-19T17:03:53Z",
+  "github_run_id": "50514730903",
+  "deployed_by": "arifuzzaman-hredoy"
+}
+
+$ cd /opt/shipfast && docker compose ps --format "table {{.Name}}\t{{.Image}}\t{{.Status}}"
+NAME                  IMAGE                                      STATUS
+shipfast-backend-1    hredoy404x/shipfast-backend:sha-dde2669    Up About a minute (healthy)
+shipfast-db-1         postgres:16.16-alpine3.23                  Up 21 minutes (healthy)
+shipfast-frontend-1   hredoy404x/shipfast-frontend:sha-dde2669   Up About a minute (healthy)
+
+Public endpoints from outside AWS right after rollback:
+  GET /healthz -> HTTP 200 content_type=text/plain
+  GET /ready -> HTTP 200 content_type=application/json
+  GET / -> HTTP 200 content_type=text/html

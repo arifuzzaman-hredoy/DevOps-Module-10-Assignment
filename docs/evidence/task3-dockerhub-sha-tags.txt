@@ -1,0 +1,39 @@
+TASK 3 - DOCKER HUB TAGS: IMMUTABLE GIT-SHA TAGS ON BOTH IMAGES
+Captured: 2026-12-19T17:19:57Z UTC from Docker Hub API v2 (public, unauthenticated)
+
+Repository : https://hub.docker.com/r/hredoy404x/shipfast-backend
+  namespace=hredoy404x name=shipfast-backend is_private=False pull_count=294 last_updated=12/19/2026 17:06:29
+  Tags (newest first, 11 shown):
+    latest                                         digest=sha256:b29b5030098bc7c8489752d8feb4fc64b86e4e5194aa8a5d621d1c42073949f5  compressed_size=   7675516 bytes  last_updated=19/12/2026 5:06:28 PM
+    sha-35dc03e4213ec6638fc2e6bd9fb603149eef474d   digest=sha256:b29b5030098bc7c8489752d8feb4fc64b86e4e5194aa8a5d621d1c42073949f5  compressed_size=   7675516 bytes  last_updated=19/12/2026 5:06:27 PM
+    sha-35dc03e                                    digest=sha256:b29b5030098bc7c8489752d8feb4fc64b86e4e5194aa8a5d621d1c42073949f5  compressed_size=   7675516 bytes  last_updated=19/12/2026 5:06:25 PM
+    sha-a200f590387c7cba90a144fc7f9d2310186d1a34   digest=sha256:bdfa5618ad7ae2542c489be0c1b8ec520f5cddfcee2387ca23737161236dd3c3  compressed_size=   4515716 bytes  last_updated=19/12/2026 4:59:49 PM
+    sha-a200f59                                    digest=sha256:bdfa5618ad7ae2542c489be0c1b8ec520f5cddfcee2387ca23737161236dd3c3  compressed_size=   4515716 bytes  last_updated=19/12/2026 4:59:47 PM
+    sha-dde2669d422271339af92b65d270c19538d98a39   digest=sha256:884c0a9986d055f47f0dcd6e1a443dc28e6298e0ad40776a63c2c9449a3f55eb  compressed_size=   7675505 bytes  last_updated=19/12/2026 4:55:56 PM
+    sha-dde2669                                    digest=sha256:884c0a9986d055f47f0dcd6e1a443dc28e6298e0ad40776a63c2c9449a3f55eb  compressed_size=   7675505 bytes  last_updated=19/12/2026 4:55:54 PM
+    sha-bdfdc9c68827b64a76979bcb4211aa52fb3bda30   digest=sha256:2667d7a1325cb78540917e2e36ece005c9ae9f48c9c23101283db6324cf4f297  compressed_size=   7675424 bytes  last_updated=19/12/2026 4:50:49 PM
+    sha-bdfdc9c                                    digest=sha256:2667d7a1325cb78540917e2e36ece005c9ae9f48c9c23101283db6324cf4f297  compressed_size=   7675424 bytes  last_updated=19/12/2026 4:50:47 PM
+    sha-2cef9808565e97995da2b8c13c343ad753239262   digest=sha256:ddeedbd61cfceb44259cd6c385b1d0501e0068ac6214a0c0cafa86590723eee7  compressed_size=   7675429 bytes  last_updated=19/12/2026 4:42:15 PM
+    sha-2cef980                                    digest=sha256:ddeedbd61cfceb44259cd6c385b1d0501e0068ac6214a0c0cafa86590723eee7  compressed_size=   7675429 bytes  last_updated=19/12/2026 4:42:13 PM
+
+Repository : https://hub.docker.com/r/hredoy404x/shipfast-frontend
+  namespace=hredoy404x name=shipfast-frontend is_private=False pull_count=330 last_updated=12/19/2026 17:06:37
+  Tags (newest first, 12 shown):
+    latest                                         digest=sha256:9c14f95eb08f33490eb81b189d19cfd2409e2b5f890be3881a5f54ffc3c49ec2  compressed_size=  23153929 bytes  last_updated=19/12/2026 5:06:37 PM
+    sha-35dc03e4213ec6638fc2e6bd9fb603149eef474d   digest=sha256:9c14f95eb08f33490eb81b189d19cfd2409e2b5f890be3881a5f54ffc3c49ec2  compressed_size=  23153929 bytes  last_updated=19/12/2026 5:06:35 PM
+    sha-35dc03e                                    digest=sha256:9c14f95eb08f33490eb81b189d19cfd2409e2b5f890be3881a5f54ffc3c49ec2  compressed_size=  23153929 bytes  last_updated=19/12/2026 5:06:33 PM
+    sha-a200f590387c7cba90a144fc7f9d2310186d1a34   digest=sha256:c1ba771709c7ed73eb61e6145c03effa3437ef6bd4b68c7025cbfccdecbebfa2  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:59:58 PM
+    sha-a200f59                                    digest=sha256:c1ba771709c7ed73eb61e6145c03effa3437ef6bd4b68c7025cbfccdecbebfa2  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:59:56 PM
+    sha-dde2669d422271339af92b65d270c19538d98a39   digest=sha256:4af0e6a6362f3a8fbdc3f1b41e23ab189d7829252d3b5e2d3f5e1d1be30e7999  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:56:19 PM
+    sha-dde2669                                    digest=sha256:4af0e6a6362f3a8fbdc3f1b41e23ab189d7829252d3b5e2d3f5e1d1be30e7999  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:56:17 PM
+    sha-bdfdc9c68827b64a76979bcb4211aa52fb3bda30   digest=sha256:86ea4364c11e4496319100da5e3f08b20f5b5c0d1b0f390284aaf8b1faf9922c  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:51:54 PM
+    sha-bdfdc9c                                    digest=sha256:86ea4364c11e4496319100da5e3f08b20f5b5c0d1b0f390284aaf8b1faf9922c  compressed_size=  23153929 bytes  last_updated=19/12/2026 4:51:52 PM
+    sha-2cef9808565e97995da2b8c13c343ad753239262   digest=sha256:7e26a6b8bc6ebbf77dccf7b42cc8b075340d9495c3a8ed0e686bd93575f46fb4  compressed_size=  23153921 bytes  last_updated=19/12/2026 4:42:32 PM
+    sha-2cef980                                    digest=sha256:7e26a6b8bc6ebbf77dccf7b42cc8b075340d9495c3a8ed0e686bd93575f46fb4  compressed_size=  23153921 bytes  last_updated=19/12/2026 4:42:31 PM
+    local-dev                                      digest=sha256:cec990b46d797bb9792dc744bece1ba6b41553fb3a7c7cb95d5448f19b3e7df4  compressed_size=  23153939 bytes  last_updated=19/12/2026 4:24:34 PM
+
+Notes:
+  * Every CI build pushes sha-<7-char commit> (primary immutable deploy tag), sha-<full 40-char commit> and latest (non-PR only, always alongside the SHA tags).
+  * The deploy job only ever deploys a sha-* tag (regex-enforced in the workflow and in scripts/deploy-remote.sh).
+  * Tags are immutable by convention in this workflow: each commit produces its own tag, nothing is overwritten, including the deliberately broken sha-a200f59 from the Q4.1 drill (kept for audit; reverted on main).
+  * local-dev on shipfast-frontend is a leftover local build-verification tag pushed before the pipeline existed; it is never built, pushed or referenced by CI/CD. The Docker Hub token only has the repo:write scope, so it could not be deleted via the API (delete it manually in the Docker Hub UI if desired).

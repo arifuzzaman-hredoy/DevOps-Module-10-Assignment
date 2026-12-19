@@ -1,0 +1,147 @@
+TASK 5 - REAL EC2 RUNTIME MEASUREMENTS AND LIVE STATE
+Captured: 2026-12-19T17:15:17Z (UTC) via SSH to ubuntu@13.236.223.72 (Elastic IP, ap-southeast-2, t3.micro)
+
+================================================================================
+HOST / OS / DOCKER VERSIONS
+================================================================================
+$ ssh ubuntu@13.236.223.72 "hostname; uname -srm; . /etc/os-release; echo \$PRETTY_NAME; docker --version; docker compose version; nproc; uptime"
+ip-172-31-33-16
+Linux 7.0.0-1021-aws x86_64
+Ubuntu 24.04.5 LTS
+Docker version 29.10.2, build 57d3ebd
+Docker Compose version v5.8.1
+2
+ 17:15:18 up  1:06,  1 user,  load average: 0.05, 0.08, 0.08
+
+================================================================================
+RELEASE METADATA (deployed by GitHub Actions)
+================================================================================
+$ cat /opt/shipfast/release.json
+{
+  "image_tag": "sha-35dc03e",
+  "git_revision": "35dc03e4213ec6638fc2e6bd9fb603149eef474d",
+  "deployed_at": "2026-12-19T17:07:29Z",
+  "github_run_id": "50514896977",
+  "deployed_by": "arifuzzaman-hredoy"
+}
+
+================================================================================
+MEMORY: free -h
+================================================================================
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           909Mi       442Mi        83Mi        19Mi       523Mi       467Mi
+Swap:             0B          0B          0B
+
+================================================================================
+DISK: df -h
+================================================================================
+$ df -h
+Filesystem       Size  Used Avail Use% Mounted on
+/dev/root         19G  3.3G   16G  18% /
+tmpfs            455M     0  455M   0% /dev/shm
+tmpfs            182M  1.2M  181M   1% /run
+tmpfs            5.0M     0  5.0M   0% /run/lock
+efivarfs         128K  3.1K  120K   3% /sys/firmware/efi/efivars
+/dev/nvme0n1p16  881M  114M  706M  14% /boot
+/dev/nvme0n1p15  105M  6.2M   99M   6% /boot/efi
+tmpfs             91M   12K   91M   1% /run/user/1000
+
+================================================================================
+RUNNING CONTAINERS: docker ps
+================================================================================
+$ docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+NAMES                 IMAGE                                      STATUS                    PORTS
+shipfast-frontend-1   hredoy404x/shipfast-frontend:sha-35dc03e   Up 7 minutes (healthy)    0.0.0.0:80->8080/tcp, [::]:80->8080/tcp
+shipfast-backend-1    hredoy404x/shipfast-backend:sha-35dc03e    Up 8 minutes (healthy)    3000/tcp
+shipfast-db-1         postgres:16.16-alpine3.23                  Up 31 minutes (healthy)   5432/tcp
+
+================================================================================
+COMPOSE STACK: docker compose ps
+================================================================================
+$ cd /opt/shipfast && docker compose ps
+NAME                  IMAGE                                      COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+shipfast-backend-1    hredoy404x/shipfast-backend:sha-35dc03e    "/usr/local/bin/shipΓÇª"   backend    8 minutes ago    Up 8 minutes (healthy)    3000/tcp
+shipfast-db-1         postgres:16.16-alpine3.23                  "docker-entrypoint.sΓÇª"   db         31 minutes ago   Up 31 minutes (healthy)   5432/tcp
+shipfast-frontend-1   hredoy404x/shipfast-frontend:sha-35dc03e   "/docker-entrypoint.ΓÇª"   frontend   8 minutes ago    Up 7 minutes (healthy)    0.0.0.0:80->8080/tcp, [::]:80->8080/tcp
+
+================================================================================
+IMAGES ON EC2: docker images
+================================================================================
+$ docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}"
+REPOSITORY                     TAG                IMAGE ID       SIZE
+hredoy404x/shipfast-backend    sha-35dc03e        b29b5030098b   26.6MB
+hredoy404x/shipfast-backend    sha-a200f59        bdfa5618ad7a   15.9MB
+hredoy404x/shipfast-backend    sha-dde2669        884c0a9986d0   26.6MB
+hredoy404x/shipfast-frontend   sha-a200f59        c1ba771709c7   82MB
+hredoy404x/shipfast-frontend   sha-35dc03e        9c14f95eb08f   82MB
+hredoy404x/shipfast-frontend   sha-dde2669        4af0e6a6362f   82MB
+hredoy404x/shipfast-frontend   sha-bdfdc9c        86ea4364c11e   82MB
+hredoy404x/shipfast-backend    sha-bdfdc9c        2667d7a1325c   26.6MB
+hredoy404x/shipfast-frontend   sha-2cef980        7e26a6b8bc6e   82MB
+hredoy404x/shipfast-backend    sha-2cef980        ddeedbd61cfc   26.6MB
+postgres                       16.16-alpine3.23   9cd3f3bf488b   418MB
+
+================================================================================
+LIVE RESOURCE USAGE: docker stats --no-stream
+================================================================================
+$ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}"
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O         PIDS
+shipfast-frontend-1   0.00%     3.48MiB / 909.4MiB    0.38%     19.5kB / 24.8kB   73.7kB / 4.1kB    3
+shipfast-backend-1    0.00%     1.578MiB / 909.4MiB   0.17%     19.8kB / 24.5kB   0B / 0B           3
+shipfast-db-1         0.00%     36.39MiB / 909.4MiB   4.00%     96.8kB / 66.6kB   8.99MB / 57.2MB   7
+
+================================================================================
+DOCKER DISK USAGE: docker system df
+================================================================================
+$ docker system df
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          11        3         554.1MB   40.1MB (7%)
+Containers      3         3         57.34kB   0B (0%)
+Local Volumes   1         1         48.68MB   0B (0%)
+Build Cache     0         0         0B        0B
+
+================================================================================
+HOST LISTENING TCP SOCKETS: ss -tln
+================================================================================
+$ ss -tln
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      4096         0.0.0.0:80        0.0.0.0:*          
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*          
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+LISTEN 0      4096            [::]:80           [::]:*          
+LISTEN 0      4096            [::]:22           [::]:*
+
+================================================================================
+PERMISSIONS ON HOST: .env and release.json
+================================================================================
+$ stat -c "%a %U:%G %n" /opt/shipfast/.env /opt/shipfast/release.json
+600 ubuntu:ubuntu /opt/shipfast/.env
+644 ubuntu:ubuntu /opt/shipfast/release.json
+
+================================================================================"
+PUBLIC ENDPOINT CHECKS FROM OUTSIDE AWS (this workstation -> http://13.236.223.72)
+================================================================================"
+  GET /healthz -> HTTP 200 content_type=text/plain bytes=8 time=0.292507s
+  GET /ready -> HTTP 200 content_type=application/json bytes=41 time=0.293307s
+  GET / -> HTTP 200 content_type=text/html bytes=518 time=0.292027s
+
+================================================================================"
+Q3.1 IDENTIFICATION TIMING: how fast can the running commit be identified?
+================================================================================"
+  attempt 1: SSH + "cat /opt/shipfast/release.json" -> 2.23 s wall (includes network round-trip)
+  attempt 2: SSH + "cat /opt/shipfast/release.json" -> 1.91 s wall (includes network round-trip)
+  attempt 3: SSH + "cat /opt/shipfast/release.json" -> 1.99 s wall (includes network round-trip)
+  min=1.91s max=2.23s avg=2.04s  (well under the 30 s budget)
+  Output of the last attempt:
+{
+  "image_tag": "sha-35dc03e",
+  "git_revision": "35dc03e4213ec6638fc2e6bd9fb603149eef474d",
+  "deployed_at": "2026-12-19T17:07:29Z",
+  "github_run_id": "50514896977",
+  "deployed_by": "arifuzzaman-hredoy"
+}
+
+  Local alternative (no SSH): gh run list --workflow ci-cd.yml --branch main --limit 1
+  duration: 1.19 s  output: [{"conclusion":"success","databaseId":50514896977,"headSha":"35dc03e4213ec6638fc2e6bd9fb603149eef474d","url":"https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977"}]

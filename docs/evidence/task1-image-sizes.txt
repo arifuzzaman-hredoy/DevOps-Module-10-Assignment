@@ -1,0 +1,31 @@
+TASK 1 - IMAGE SIZES: NAIVE SINGLE-STAGE BASELINE vs PRODUCTION MULTI-STAGE
+Captured locally on Docker Desktop 29.9.2 (linux/amd64) on 2026-12-19 (local time +06:00).
+
+Command: docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}"
+
+REPOSITORY                          TAG                  IMAGE ID       SIZE
+hredoy404x/shipfast-backend         local-dev            eec0b856f73b   26.6MB
+hredoy404x/shipfast-frontend        local-dev            cec990b46d79   81.9MB
+shipfast-backend                    baseline             9fe76bbd2809   3.45GB
+shipfast-frontend                   baseline             901f62e53765   1.84GB
+
+Exact sizes (docker image inspect, bytes -> MiB):
+  shipfast-backend:baseline                          3445777561 bytes  =    3286.15 MiB  =  3.45GB (docker images)
+  hredoy404x/shipfast-backend:local-dev                26606655 bytes  =      25.37 MiB  =  26.6MB (docker images)
+  shipfast-frontend:baseline                         1839891393 bytes  =    1754.66 MiB  =  1.84GB (docker images)
+  hredoy404x/shipfast-frontend:local-dev               81931956 bytes  =      78.14 MiB  =  81.9MB (docker images)
+
+Local build wall-clock durations (PowerShell Stopwatch around docker build, cold builder cache):
+  baseline/backend.Dockerfile   (rust:1.94.1, single stage)           468.4 s
+  backend/Dockerfile            (rust:1.94.1-alpine3.23 -> alpine:3.23.8) 432.8 s
+  baseline/frontend.Dockerfile  (node:22.24.0, single stage)          231.1 s
+  frontend/Dockerfile           (node:22.24.0-alpine3.25 -> nginx-unprivileged:1.29.8-alpine3.23) 76.9 s
+
+Baseline Dockerfiles used for measurement only: docker/baseline/backend.Dockerfile, docker/baseline/frontend.Dockerfile
+Production Dockerfiles: backend/Dockerfile, frontend/Dockerfile
+
+Reproduce:
+  cd backend  && docker build -f ../docker/baseline/backend.Dockerfile  -t shipfast-backend:baseline  .
+  cd frontend && docker build -f ../docker/baseline/frontend.Dockerfile -t shipfast-frontend:baseline .
+  cd backend  && docker build -f Dockerfile -t hredoy404x/shipfast-backend:local-dev  .
+  cd frontend && docker build -f Dockerfile -t hredoy404x/shipfast-frontend:local-dev .

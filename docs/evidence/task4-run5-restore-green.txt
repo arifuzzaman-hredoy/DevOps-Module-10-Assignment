@@ -1,0 +1,58 @@
+TASK 4 / Q4.1 - RESTORE: REVERT COMMIT 35dc03e PUSHED TO MAIN -> GREEN PIPELINE (RUN 5, FINAL CODE STATE)
+=========================================================================================================
+Repository : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment
+Run URL    : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977
+Run ID     : 50514896977   Event: push   Branch: main
+Commit     : 35dc03e4213ec6638fc2e6bd9fb603149eef474d
+Status     : completed / success
+Created    : 2026-12-19T17:04:42Z
+Started    : 2026-12-19T17:04:42Z
+Updated    : 2026-12-19T17:07:43Z
+Total wall : 181s (3m 1s)  (createdAt -> updatedAt, includes queue time)
+
+git revert a200f59 created commit 35dc03e ("Revert test(backend): deliberate startup panic ..."), pushed to main. Normal push pipeline rebuilds from clean source and deploys sha-35dc03e.
+
+Job & step durations (source: GitHub Actions run/job/step timestamps, UTC):
+  JOB  Validate - lint & unit tests  |  completed / success  |  25s  |  started 2026-12-19T17:04:49Z  completed 2026-12-19T17:05:14Z
+       1. Set up job                                                               completed   success   0s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Node.js 22.24.0 (frontend checks)                                 completed   success   3s
+       4. Frontend - install, lint and unit tests                                  completed   success   8s
+       5. Backend - cargo fmt check (pinned Rust 1.94.1 container)                 completed   success   10s
+       9. Post Set up Node.js 22.24.0 (frontend checks)                            completed   success   0s
+      10. Post Checkout repository                                                 completed   success   1s
+      11. Complete job                                                             completed   success   0s
+
+  JOB  Build & push - immutable SHA tags  |  completed / success  |  84s (1m 24s)  |  started 2026-12-19T17:05:21Z  completed 2026-12-19T17:06:45Z
+       1. Set up job                                                               completed   success   2s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Docker Buildx                                                     completed   success   6s
+       4. Compute immutable image tags (Git commit SHA)                            completed   success   0s
+       5. Log in to Docker Hub                                                     completed   success   1s
+       6. Build & push backend image                                               completed   success   57s
+       7. Build & push frontend image                                              completed   success   9s
+       8. Publish image summary                                                    completed   success   0s
+      12. Post Build & push frontend image                                         completed   success   2s
+      13. Post Build & push backend image                                          completed   success   1s
+      14. Post Log in to Docker Hub                                                completed   success   1s
+      15. Post Set up Docker Buildx                                                completed   success   2s
+      16. Post Checkout repository                                                 completed   success   0s
+      17. Complete job                                                             completed   success   0s
+
+  JOB  Deploy - EC2 (pull exact SHA images, health-gated)  |  completed / success  |  51s  |  started 2026-12-19T17:06:52Z  completed 2026-12-19T17:07:43Z
+       1. Set up job                                                               completed   success   1s
+       2. Checkout repository                                                      completed   success   0s
+       3. Resolve release tag (immutable SHA tags only)                            completed   success   0s
+       4. Register explicit secret masks                                           completed   success   0s
+       5. Configure SSH key and pin EC2 host key                                   completed   success   3s
+       6. Sync docker-compose.yml and deploy scripts to EC2                        completed   success   15s
+       7. Write runtime .env on EC2 from Secrets (never printed)                   completed   success   3s
+       8. Pull SHA-tagged images and recreate stack on EC2                         completed   success   14s
+       9. Post-deploy health gate (container health + HTTP checks)                 completed   success   9s
+      10. External smoke test through EC2 public endpoint                          completed   success   1s
+      11. Prune dangling images on EC2 (keeps tagged rollback images)              completed   success   2s
+      12. Write deployment summary                                                 completed   success   0s
+      13. Remove deploy key from runner                                            completed   success   0s
+      26. Post Checkout repository                                                 completed   success   1s
+      27. Complete job                                                             completed   success   0s
+

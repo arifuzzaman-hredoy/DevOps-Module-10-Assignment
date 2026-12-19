@@ -1,0 +1,124 @@
+TASK 3 - CI RUN 3: GHA CACHE ENABLED, WARM CACHE (COMMENT-ONLY CHANGE TO backend/src/main.rs AND frontend/src/main.tsx)
+=======================================================================================================================
+Repository : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment
+Run URL    : https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50513767087
+Run ID     : 50513767087   Event: push   Branch: main
+Commit     : dde2669d422271339af92b65d270c19538d98a39
+Status     : completed / success
+Created    : 2026-12-19T16:53:52Z
+Started    : 2026-12-19T16:53:52Z
+Updated    : 2026-12-19T16:57:28Z
+Total wall : 216s (3m 36s)  (createdAt -> updatedAt, includes queue time)
+
+Workflow unchanged since run 2 (commit bdfdc9c). Commit dde2669 adds only doc/entry-point comments to one backend and one frontend source file, so the dependency layers should come from the GHA cache while only the application layers rebuild.
+
+Job & step durations (source: GitHub Actions run/job/step timestamps, UTC):
+  JOB  Validate - lint & unit tests  |  completed / success  |  26s  |  started 2026-12-19T16:53:58Z  completed 2026-12-19T16:54:24Z
+       1. Set up job                                                               completed   success   0s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Node.js 22.24.0 (frontend checks)                                 completed   success   1s
+       4. Frontend - install, lint and unit tests                                  completed   success   6s
+       5. Backend - cargo fmt check (pinned Rust 1.94.1 container)                 completed   success   16s
+       9. Post Set up Node.js 22.24.0 (frontend checks)                            completed   success   0s
+      10. Post Checkout repository                                                 completed   success   0s
+      11. Complete job                                                             completed   success   0s
+
+  JOB  Build & push - immutable SHA tags  |  completed / success  |  122s (2m 2s)  |  started 2026-12-19T16:54:31Z  completed 2026-12-19T16:56:33Z
+       1. Set up job                                                               completed   success   2s
+       2. Checkout repository                                                      completed   success   1s
+       3. Set up Docker Buildx                                                     completed   success   10s
+       4. Compute immutable image tags (Git commit SHA)                            completed   success   0s
+       5. Log in to Docker Hub                                                     completed   success   1s
+       6. Build & push backend image                                               completed   success   74s (1m 14s)
+       7. Build & push frontend image                                              completed   success   23s
+       8. Publish image summary                                                    completed   success   0s
+      12. Post Build & push frontend image                                         completed   success   2s
+      13. Post Build & push backend image                                          completed   success   2s
+      14. Post Log in to Docker Hub                                                completed   success   0s
+      15. Post Set up Docker Buildx                                                completed   success   4s
+      16. Post Checkout repository                                                 completed   success   1s
+      17. Complete job                                                             completed   success   0s
+
+  JOB  Deploy - EC2 (pull exact SHA images, health-gated)  |  completed / success  |  46s  |  started 2026-12-19T16:56:41Z  completed 2026-12-19T16:57:27Z
+       1. Set up job                                                               completed   success   1s
+       2. Checkout repository                                                      completed   success   1s
+       3. Resolve release tag (immutable SHA tags only)                            completed   success   0s
+       4. Register explicit secret masks                                           completed   success   0s
+       5. Configure SSH key and pin EC2 host key                                   completed   success   2s
+       6. Sync docker-compose.yml and deploy scripts to EC2                        completed   success   11s
+       7. Write runtime .env on EC2 from Secrets (never printed)                   completed   success   2s
+       8. Pull SHA-tagged images and recreate stack on EC2                         completed   success   14s
+       9. Post-deploy health gate (container health + HTTP checks)                 completed   success   8s
+      10. External smoke test through EC2 public endpoint                          completed   success   1s
+      11. Prune dangling images on EC2 (keeps tagged rollback images)              completed   success   1s
+      12. Write deployment summary                                                 completed   success   0s
+      13. Remove deploy key from runner                                            completed   success   1s
+      26. Post Checkout repository                                                 completed   success   0s
+      27. Complete job                                                             completed   success   0s
+
+
+Inner BuildKit lines from the run 3 log (CACHED layers, cache restore/export, step DONE lines, UTC):
+  [Build & push backend image]
+    16:54:46.6045468Z #1 DONE 0.0s
+    16:54:46.8217893Z #3 DONE 0.0s
+    16:54:47.4113686Z #2 DONE 1.0s
+    16:54:47.8342721Z #4 DONE 0.4s
+    16:54:48.1945674Z #5 DONE 0.0s
+    16:54:48.1946465Z #6 DONE 0.0s
+    16:54:48.6645458Z #8 DONE 0.8s
+    16:54:48.7983331Z #7 DONE 0.9s
+    16:54:48.9553020Z #9 DONE 0.0s
+    16:54:49.1161474Z #11 DONE 0.0s
+    16:54:49.1163409Z #12 DONE 0.0s
+    16:54:49.1165823Z #13 DONE 0.0s
+    16:54:49.4499213Z #10 DONE 0.5s
+    16:54:49.6328866Z #11 DONE 0.0s
+    16:54:49.6329578Z #14 CACHED
+    16:54:49.6330134Z #15 CACHED
+    16:54:49.6331110Z #16 CACHED
+    16:54:49.6422523Z #17 CACHED
+    16:55:12.6822800Z #17 DONE 23.2s
+    16:55:13.0135045Z #17 DONE 23.5s
+    16:55:17.0247939Z #17 DONE 27.5s
+    16:55:25.0175757Z #18 DONE 8.0s
+    16:55:25.1749357Z #19 DONE 0.0s
+    16:55:50.0685194Z #20 DONE 24.9s
+    16:55:50.0686832Z #21 CACHED
+    16:55:50.0687431Z #22 CACHED
+    16:55:51.2574517Z #22 DONE 1.3s
+    16:55:51.3655099Z #22 DONE 1.3s
+    16:55:51.3656206Z #23 DONE 0.1s
+    16:55:52.1249153Z #25 DONE 0.0s
+    16:55:56.7949870Z #26 DONE 5.1s
+    16:55:59.6265008Z #24 DONE 8.3s
+    16:55:59.6451941Z #27 DONE 0.0s
+  [Build & push frontend image]
+    16:56:00.6126098Z #1 DONE 0.0s
+    16:56:00.6127483Z #2 DONE 0.1s
+    16:56:00.7549304Z #3 CACHED
+    16:56:00.9079937Z #4 DONE 0.0s
+    16:56:00.9081544Z #5 DONE 0.0s
+    16:56:01.3647008Z #6 DONE 0.7s
+    16:56:01.5620686Z #7 DONE 0.7s
+    16:56:01.5621567Z #8 DONE 0.0s
+    16:56:01.5621971Z #9 DONE 0.0s
+    16:56:01.5623603Z #10 DONE 0.0s
+    16:56:01.5625509Z #11 DONE 0.0s
+    16:56:01.5673573Z #12 DONE 0.2s
+    16:56:01.7301337Z #9 DONE 0.0s
+    16:56:01.7301951Z #13 CACHED
+    16:56:01.7302507Z #14 CACHED
+    16:56:01.7302960Z #15 CACHED
+    16:56:01.7303553Z #16 CACHED
+    16:56:01.7648979Z #17 CACHED
+    16:56:07.1869500Z #17 DONE 5.6s
+    16:56:08.4979225Z #17 DONE 6.9s
+    16:56:08.6558082Z #17 DONE 6.9s
+    16:56:10.4234308Z #18 DONE 1.9s
+    16:56:14.3970273Z #19 DONE 3.9s
+    16:56:14.3970879Z #20 CACHED
+    16:56:14.5714239Z #21 CACHED
+    16:56:14.7316733Z #22 DONE 0.0s
+    16:56:18.5629725Z #24 DONE 3.8s
+    16:56:22.4040055Z #23 DONE 7.8s
+    16:56:22.4206619Z #25 DONE 0.0s

@@ -1,0 +1,62 @@
+TASK 2 - NETWORK ISOLATION, PORT EXPOSURE & HEALTHCHECKS (local stack)
+Captured locally on 2026-12-19 with docker compose (Docker Desktop 29.9.2 / Compose v5.6.1).
+
+--- docker compose ps (all three services healthy) ---
+$ docker compose ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+NAME                  IMAGE                                    STATUS                   PORTS
+shipfast-backend-1    hredoy404x/shipfast-backend:local-dev    Up 2 minutes (healthy)   3000/tcp
+shipfast-db-1         postgres:16.16-alpine3.23                Up 2 minutes (healthy)   5432/tcp
+shipfast-frontend-1   hredoy404x/shipfast-frontend:local-dev   Up 2 minutes (healthy)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+
+--- published host ports per service (db and backend must show none) ---
+  docker compose port db 5432      -> (empty output = not published)
+  actual output: ':0'
+  docker compose port backend 3000 -> (empty output = not published)
+  actual output: ':0'
+  docker compose port frontend 8080 -> 0.0.0.0:8080
+
+--- Docker port-binding metadata: null = no host binding for that container port ---
+$ docker inspect shipfast-db-1 --format 'db       Ports={{json .NetworkSettings.Ports}}'
+db       Ports={"5432/tcp":null}
+
+$ docker inspect shipfast-backend-1 --format 'backend  Ports={{json .NetworkSettings.Ports}}'
+backend  Ports={"3000/tcp":null}
+
+$ docker inspect shipfast-frontend-1 --format 'frontend Ports={{json .NetworkSettings.Ports}}'
+frontend Ports={"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"8080"},{"HostIp":"::","HostPort":"8080"}]}
+
+Note: host loopback port checks were deliberately NOT used as proof on this Windows workstation,
+because unrelated local projects already publish host ports 3000 (demo-app) and 5432. The Docker
+port-binding metadata above and the network isolation tests below are authoritative for this stack.
+
+--- docker networks: internal flag and attached containers ---
+$ docker network inspect shipfast_data-net --format 'name={{.Name}} internal={{.Internal}} containers={{range $k,$v := .Containers}}{{- $v.Name}} {{end}}'
+name=shipfast_data-net internal=true containers=shipfast-db-1 shipfast-backend-1 
+
+$ docker network inspect shipfast_app-net --format 'name={{.Name}} internal={{.Internal}} containers={{range $k,$v := .Containers}}{{- $v.Name}} {{end}}'
+name=shipfast_app-net internal=false containers=shipfast-frontend-1 shipfast-backend-1 
+
+--- frontend container cannot even resolve/reach db (db is only on data-net) ---
+$ docker compose exec -T frontend sh -c 'nc -z -w 3 db 5432 && echo REACHABLE || echo UNREACHABLE'
+UNREACHABLE
+
+--- backend container can reach db:5432 on the internal network ---
+$ docker compose exec -T backend sh -c 'nc -z -w 3 db 5432 && echo REACHABLE || echo UNREACHABLE'
+REACHABLE
+
+--- health status reported by Docker for each container ---
+/shipfast-db-1 health=healthy healthcheck=CMD-SHELL pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
+/shipfast-backend-1 health=healthy healthcheck=CMD wget -q -O /dev/null http://127.0.0.1:3000/ready
+/shipfast-frontend-1 health=healthy healthcheck=CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz
+
+--- HTTP checks through the published frontend entrypoint (localhost:8080 -> Nginx -> backend -> PostgreSQL) ---
+$ curl.exe -s -w ' [HTTP %{http_code}]' http://localhost:8080/healthz
+healthy
+ [HTTP 200]
+
+$ curl.exe -s -w ' [HTTP %{http_code}]' http://localhost:8080/ready
+{"status":"ready","service":"nexora-api"} [HTTP 200]
+
+$ curl.exe -s -o NUL -w 'GET / -> HTTP %{http_code} content_type=%{content_type} bytes=%{size_download}' http://localhost:8080/
+GET / -> HTTP 200 content_type=text/html bytes=532
+

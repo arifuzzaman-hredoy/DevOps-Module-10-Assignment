@@ -1,0 +1,95 @@
+TASK 1 - NON-ROOT USER, RUNTIME CONTENTS & ZERO-SECRET CHECK
+Captured locally on 2026-12-19 against the baseline and production images.
+
+--- whoami / id in BASELINE single-stage images (run as root) ---
+$ docker run --rm --entrypoint sh shipfast-backend:baseline -c 'echo whoami=$(whoami) id=$(id)'
+whoami=root id=uid=0(root) gid=0(root) groups=0(root)
+
+$ docker run --rm --entrypoint sh shipfast-frontend:baseline -c 'echo whoami=$(whoami) id=$(id)'
+whoami=root id=uid=0(root) gid=0(root) groups=0(root)
+
+--- whoami / id in PRODUCTION multi-stage images (non-root) ---
+$ docker run --rm --entrypoint sh hredoy404x/shipfast-backend:local-dev -c 'echo whoami=$(whoami) id=$(id)'
+whoami=shipfast id=uid=10001(shipfast) gid=10001(shipfast) groups=10001(shipfast)
+
+$ docker run --rm --entrypoint sh hredoy404x/shipfast-frontend:local-dev -c 'echo whoami=$(whoami) id=$(id)'
+whoami=nginx id=uid=101(nginx) gid=101(nginx) groups=101(nginx),101(nginx)
+
+--- whoami / id inside the RUNNING local compose containers ---
+$ docker compose exec -T backend id
+uid=10001(shipfast) gid=10001(shipfast) groups=10001(shipfast)
+
+$ docker compose exec -T frontend id
+uid=101(nginx) gid=101(nginx) groups=101(nginx)
+
+$ docker compose exec -T db id
+uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
+
+--- production backend runtime contents (no compiler, cargo, source, curl) ---
+$ docker run --rm --entrypoint sh hredoy404x/shipfast-backend:local-dev -c 'ls -la /usr/local/bin; for t in cargo rustc gcc cc curl git; do printf "%s=" "$t"; command -v "$t" || echo absent; done; echo "WORKDIR /app:"; ls -la /app'
+total 8380
+drwxr-xr-x    1 root     root          4096 Dec 19 16:32 .
+drwxr-xr-x    1 root     root          4096 Nov  5 09:19 ..
+-rwxr-xr-x    1 root     root       8572648 Dec 19 16:32 shipfast-backend
+cargo=absent
+rustc=absent
+gcc=absent
+cc=absent
+curl=absent
+git=absent
+WORKDIR /app:
+total 8
+drwxr-xr-x    2 root     root          4096 Dec 19 16:25 .
+drwxr-xr-x    1 root     root          4096 Dec 19 16:41 ..
+
+--- production frontend runtime contents (static bundle + nginx config only) ---
+$ docker run --rm --entrypoint sh hredoy404x/shipfast-frontend:local-dev -c 'ls -la /usr/share/nginx/html /usr/share/nginx/html/assets; for t in node npm npx tsc vite; do printf "%s=" "$t"; command -v "$t" || echo absent; done'
+/usr/share/nginx/html:
+total 20
+drwxr-xr-x    1 root     root          4096 Dec 19 16:22 .
+drwxr-xr-x    1 root     root          4096 May 11  2026 ..
+-rw-r--r--    1 root     root           497 Apr  7  2026 50x.html
+drwxr-xr-x    2 root     root          4096 Dec 19 16:22 assets
+-rw-r--r--    1 root     root           532 Dec 19 16:22 index.html
+/usr/share/nginx/html/assets:
+total 256
+drwxr-xr-x    2 root     root          4096 Dec 19 16:22 .
+drwxr-xr-x    1 root     root          4096 Dec 19 16:22 ..
+-rw-r--r--    1 root     root          8383 Dec 19 16:22 index--m6b2Y8p.css
+-rw-r--r--    1 root     root        239136 Dec 19 16:22 index-DfHF2Kon.js
+node=absent
+npm=absent
+npx=absent
+tsc=absent
+vite=absent
+
+--- image config contains no DB password/JWT/app secrets (only base-image defaults) ---
+$ docker image inspect hredoy404x/shipfast-backend:local-dev --format '{{json .Config.Env}}'
+["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"]
+
+$ docker image inspect hredoy404x/shipfast-frontend:local-dev --format '{{json .Config.Env}}'
+["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NGINX_VERSION=1.29.8","PKG_RELEASE=1","DYNPKG_RELEASE=1","NJS_VERSION=0.9.6","NJS_RELEASE=1"]
+
+
+--- process owners inside the running db container (official postgres entrypoint drops from root to postgres via gosu) ---
+$ docker compose top db
+SERVICE  #   UID  PID     PPID    C   STIME  TTY  TIME      CMD
+db       1   70   149237  149212  0   16:39  ?    00:00:00  postgres
+db       1   70   149587  149237  0   16:39  ?    00:00:00  postgres: checkpointer
+db       1   70   149588  149237  0   16:39  ?    00:00:00  postgres: background writer
+db       1   70   149590  149237  0   16:39  ?    00:00:00  postgres: walwriter
+db       1   70   149591  149237  0   16:39  ?    00:00:00  postgres: autovacuum launcher
+db       1   70   149592  149237  0   16:39  ?    00:00:00  postgres: logical replication launcher
+db       1   70   149721  149237  0   16:39  ?    00:00:00  postgres: nexora_app nexora 172.25.0.3(32974) idle
+db       1   70   150476  149237  0   16:40  ?    00:00:00  postgres: nexora_app nexora 172.25.0.3(43028) idle
+db       1   70   150477  149237  0   16:40  ?    00:00:00  postgres: nexora_app nexora 172.25.0.3(43032) idle
+
+$ docker compose exec -T db sh -c 'ps -o user,pid,comm | head -8'
+USER     PID   COMMAND
+postgres     1 postgres
+postgres    55 postgres
+postgres    56 postgres
+postgres    58 postgres
+postgres    59 postgres
+postgres    60 postgres
+postgres    68 postgres

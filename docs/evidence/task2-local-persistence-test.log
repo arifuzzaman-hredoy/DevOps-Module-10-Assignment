@@ -1,0 +1,58 @@
+========== STEP 1: initial healthy stack ==========
+NAME                  IMAGE                                    STATUS                    PORTS
+shipfast-backend-1    hredoy404x/shipfast-backend:local-dev    Up 39 seconds (healthy)   3000/tcp
+shipfast-db-1         postgres:16.16-alpine3.23                Up 45 seconds (healthy)   5432/tcp
+shipfast-frontend-1   hredoy404x/shipfast-frontend:local-dev   Up 33 seconds (healthy)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+
+========== STEP 2: register -> login -> CSRF -> create task ==========
+[register] {"user":{"id":"e1f9c44e-4d01-4aa6-a18a-da175d427bb6","email":"demo@example.test","created_at":"2026-12-19T16:39:12.130012Z"}} HTTP_STATUS=201
+[login] {"user":{"id":"e1f9c44e-4d01-4aa6-a18a-da175d427bb6","email":"demo@example.test","created_at":"2026-12-19T16:39:12.130012Z"}} HTTP_STATUS=200
+[csrf] {"csrf_token":"<redacted-ephemeral-local-test-token>"}
+[create task] {"id":"46c573ae-1b9b-49d6-9189-8ff235279052","title":"Persistence check - survives docker compose down","description":"Created before docker compose down (without -v)","completed":false,"created_at":"2026-12-19T16:39:13.082503Z","updated_at":"2026-12-19T16:39:13.082503Z"} HTTP_STATUS=201
+[list tasks BEFORE down]
+{"data":[{"id":"46c573ae-1b9b-49d6-9189-8ff235279052","title":"Persistence check - survives docker compose down","description":"Created before docker compose down (without -v)","completed":false,"created_at":"2026-12-19T16:39:13.082503Z","updated_at":"2026-12-19T16:39:13.082503Z"}],"pagination":{"page":1,"limit":20,"total":1,"total_pages":1}}
+HTTP_STATUS=200
+
+========== STEP 3: docker compose down (WITHOUT -v) ==========
+ Container shipfast-frontend-1 Stopping 
+ Container shipfast-frontend-1 Stopped 
+ Container shipfast-frontend-1 Removing 
+ Container shipfast-frontend-1 Removed 
+ Container shipfast-backend-1 Stopping 
+ Container shipfast-backend-1 Stopped 
+ Container shipfast-backend-1 Removing 
+ Container shipfast-backend-1 Removed 
+ Container shipfast-db-1 Stopping 
+ Container shipfast-db-1 Stopped 
+ Container shipfast-db-1 Removing 
+ Container shipfast-db-1 Removed 
+ Network shipfast_app-net Removing 
+ Network shipfast_data-net Removing 
+ Network shipfast_data-net Removed 
+ Network shipfast_app-net Removed 
+volumes after down: shipfast_db_data
+
+========== STEP 4: docker compose up -d (again) ==========
+ Container shipfast-frontend-1 Creating 
+ Container shipfast-frontend-1 Created 
+ Container shipfast-db-1 Starting 
+ Container shipfast-db-1 Started 
+ Container shipfast-db-1 Waiting 
+ Container shipfast-db-1 Healthy 
+ Container shipfast-backend-1 Starting 
+ Container shipfast-backend-1 Started 
+ Container shipfast-backend-1 Waiting 
+ Container shipfast-backend-1 Healthy 
+ Container shipfast-frontend-1 Starting 
+ Container shipfast-frontend-1 Started 
+all healthy: True
+NAME                  STATUS
+shipfast-backend-1    Up 13 seconds (healthy)
+shipfast-db-1         Up 20 seconds (healthy)
+shipfast-frontend-1   Up 7 seconds (healthy)
+[list tasks AFTER down + up, same session cookie]
+{"data":[{"id":"46c573ae-1b9b-49d6-9189-8ff235279052","title":"Persistence check - survives docker compose down","description":"Created before docker compose down (without -v)","completed":false,"created_at":"2026-12-19T16:39:13.082503Z","updated_at":"2026-12-19T16:39:13.082503Z"}],"pagination":{"page":1,"limit":20,"total":1,"total_pages":1}}
+HTTP_STATUS=200
+[fresh login AFTER down + up]
+{"user":{"id":"e1f9c44e-4d01-4aa6-a18a-da175d427bb6","email":"demo@example.test","created_at":"2026-12-19T16:39:12.130012Z"}}
+HTTP_STATUS=200

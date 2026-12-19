@@ -1,0 +1,40 @@
+TASK 5 - BASELINE FACTS: OLD MODULE 4 MANUAL DEPLOYMENT RUNBOOK (for honest comparison)
+
+Source : https://github.com/arifuzzaman-hredoy/DevOps-Module-4-Assignment (docs/DEPLOYMENT.md)
+Commit : 859cf76e02f7facaed655e8f83c74b8a8a476542 (2026-11-07T14:55:52+06:00)
+File   : docs/DEPLOYMENT.md - 770 lines, 19 top-level sections
+
+Automated count of the published manual runbook:
+  fenced code blocks                   : 64
+  non-comment command/config lines     : 86
+  EC2 instances to provision by hand   : 3 (nexora-web / nexora-app / nexora-db, Ubuntu 24.04)
+  SSH hosts configured in ~/.ssh/config: 3 (nexora-web, nexora-app, nexora-db)
+
+Top-level sections of the manual runbook:
+  ## 1. Overview
+  ## 2. Prerequisites
+  ## 3. AWS Infrastructure Setup
+  ## 4. Security Group Configuration
+  ## 5. EC2 Instance Deployment
+  ## 6. SSH Access Configuration
+  ## 7. Linux Server Preparation
+  ## 8. Database Deployment
+  ## 9. Backend Deployment
+  ## 10. Frontend Deployment
+  ## 11. Nginx Configuration
+  ## 12. DNS Configuration
+  ## 13. SSL/TLS Configuration
+  ## 14. Application Verification
+  ## 15. Production Health Checks
+  ## 16. Deployment Evidence
+  ## 17. Important Security Notes
+  ## 18. Cleanup and Cost Management
+  ## 19. Deployment Summary
+
+Recorded deployment duration in Module 4 documentation: NONE.
+Search performed : Select-String -Pattern "minute|mins|seconds|took|duration|timing|elapsed|time:" over all *.md files in the
+                   Module 4 repository (README.md, docs/*.md, backend/README.md, database/README.md).
+Result           : no timing statement exists (the only match was unrelated text in docs/API_DOCUMENTATION.md).
+Conclusion       : Module 4 never stopwatch-timed its manual deployment. This assignment therefore does NOT invent a
+                   "before" duration; the comparison in the reflection uses (a) exact measured CI/CD timings from the
+                   GitHub Actions run/jobs/steps and (b) the objective structural facts above.
