@@ -25,7 +25,7 @@ Production-ready multi-stage containerization and an automated GitHub Actions CI
 | 1 | Naive single-stage baseline images measured, then production multi-stage Dockerfiles with pinned bases, non-root runtime users, `HEALTHCHECK`s, dependency-layer caching and zero build tools/secrets in the final image | [`backend/Dockerfile`](backend/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`frontend/nginx.conf`](frontend/nginx.conf), [`docker/baseline/`](docker/baseline) | [`docs/evidence/task1-image-sizes.txt`](docs/evidence/task1-image-sizes.txt), [`docs/evidence/task1-nonroot-runtime-check.txt`](docs/evidence/task1-nonroot-runtime-check.txt) |
 | 2 | Full-stack `docker-compose.yml`: private database on an internal network with a named volume, health-gated startup for all three tiers, healthchecks for every service, no hard-coded secrets, env-driven immutable image tags | [`docker-compose.yml`](docker-compose.yml), [`docker-compose.build.yml`](docker-compose.build.yml), [`.env.example`](.env.example) | [`docs/evidence/task2-network-isolation-health.txt`](docs/evidence/task2-network-isolation-health.txt), [`docs/evidence/task2-local-persistence-test.log`](docs/evidence/task2-local-persistence-test.log), [`docs/evidence/task2-local-down-v-test.log`](docs/evidence/task2-local-down-v-test.log) |
 | 3 | GitHub Actions CI: lint + unit tests, then build and push both images to Docker Hub tagged with the exact Git SHA (`sha-<7>` and `sha-<40>`), Docker Hub credentials from secrets only, GHA layer cache added and measured | [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) | [`docs/evidence/task3-ci-run1-no-cache.txt`](docs/evidence/task3-ci-run1-no-cache.txt), [`docs/evidence/task3-ci-run2-cache-populate.txt`](docs/evidence/task3-ci-run2-cache-populate.txt), [`docs/evidence/task3-ci-run3-cache-hit.txt`](docs/evidence/task3-ci-run3-cache-hit.txt), [`docs/evidence/task3-dockerhub-sha-tags.txt`](docs/evidence/task3-dockerhub-sha-tags.txt) |
-| 4 | CD job that runs only after CI passes: SSH to EC2 using secrets, writes `.env` without echoing it, pulls the exact SHA images (no builds on the server), `docker compose up -d --remove-orphans`, retrying health verification that exits non-zero on failure, careful image pruning, plus pipeline-driven rollback | [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) (`deploy` job), [`scripts/deploy-remote.sh`](scripts/deploy-remote.sh), [`scripts/verify-health.sh`](scripts/verify-health.sh) | [`docs/evidence/task4-failure-drill.txt`](docs/evidence/task4-failure-drill.txt), [`docs/evidence/task4-rollback-and-restore.txt`](docs/evidence/task4-rollback-and-restore.txt), [`docs/evidence/task4-run5-restore-green.txt`](docs/evidence/task4-run5-restore-green.txt) |
+| 4 | CD job that runs only after CI passes: SSH to EC2 using secrets, writes `.env` without echoing it, pulls the exact SHA images (no builds on the server), `docker compose up -d --remove-orphans`, retrying health verification that exits non-zero on failure, careful image pruning, plus pipeline-driven rollback | [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) (`deploy` job), [`scripts/deploy-remote.sh`](scripts/deploy-remote.sh), [`scripts/verify-health.sh`](scripts/verify-health.sh) | [`docs/evidence/task4-failure-drill.txt`](docs/evidence/task4-failure-drill.txt), [`docs/evidence/task4-rollback-and-restore.txt`](docs/evidence/task4-rollback-and-restore.txt), [`docs/evidence/task4-run6-restore-green.txt`](docs/evidence/task4-run6-restore-green.txt) |
 | 5 | Reflection using real EC2 measurements (`free -h`, `df -h`, `docker stats --no-stream`, `docker ps`, `docker images`), deployment time comparison, risks and a one-week improvement plan | Section 8 below | [`docs/evidence/task5-ec2-runtime-measurements.txt`](docs/evidence/task5-ec2-runtime-measurements.txt) |
 
 ---
@@ -341,7 +341,7 @@ Three real pipeline runs were recorded on 2026-12-19 (all on `ubuntu-latest`, sa
 
 * **Cache hit vs no cache (run 1 → run 3):** the `build-and-push` job dropped from **232 s to 122 s (−110 s, −47.4 %)**; the backend build & push step dropped from **192 s to 74 s (−118 s, −61.5 %)**; the whole run (validate → build → deploy → smoke test) dropped from **366 s to 216 s (−150 s, −41.0 %)**.
 * **Cost of populating the cache (run 1 → run 2):** the first run with an empty cache is **slower**: 301 s vs 232 s for `build-and-push` (+69 s, +29.7 %), of which BuildKit spent ~54 s exporting layers to the GitHub Actions cache (`#26 DONE 53.6s`, "exporting to gha") and the Rust dependency compile segment itself varied (171.6 s vs 147.4 s on the different runner instances). The cache pays for itself from the next run onwards.
-* **Reproducibility check:** run 5 (`35dc03e`, revert commit, warm cache) took **84 s** for `build-and-push` (backend 57 s, frontend 9 s) and **181 s** end-to-end — consistent with run 3 (122 s / 216 s) and confirming that warm builds stay around 1.5–2 minutes faster overall than the uncached baseline.
+* **Reproducibility check:** run 6 (`35dc03e`, revert commit, warm cache) took **84 s** for `build-and-push` (backend 57 s, frontend 9 s) and **181 s** end-to-end — consistent with run 3 (122 s / 216 s) and confirming that warm builds stay around 1.5–2 minutes faster overall than the uncached baseline.
 * **Why the backend benefits most:** its builder stage is ~1 GB of Rust toolchain, `build-base` and compiled crates. In run 3 BuildKit restored these layers from the GHA cache (`#14 CACHED`, `#15 CACHED`, `#16 CACHED`, `#17 CACHED` followed by blob extraction of the 267 MB Rust layers; `#21 CACHED`, `#22 CACHED` for runtime layers) and only rebuilt the small application-specific layers (`COPY src`, `COPY migrations`, `cargo build` ≈ 25 s). The frontend build is dominated by fixed per-step overhead (Buildx setup, image resolution, pushing three tags) — its single dependency layer (`npm ci`) came from cache too, but the step time was essentially unchanged (18 s → 23 s, within run-to-run noise), so caching is a clear win for the backend and neutral for the small frontend.
 * **Caveat:** each run is a single sample on a shared GitHub-hosted runner, so a few seconds of variance between runs is expected. The direction and magnitude of the backend saving (≈2 minutes per build) are consistent with the restored layers visible in the BuildKit logs (`docs/evidence/task3-ci-run3-cache-hit.txt`).
 * `type=gha` cache entries are scoped per image, so a backend dependency change never evicts the frontend `npm ci` layer (and vice versa), and GitHub's 10 GB per-repository cache limit is shared fairly between the two images.
@@ -386,7 +386,7 @@ Because step 8 failed, the post-deploy health-gate step, external smoke test and
 
 Public endpoint checks from outside AWS during the failure: `GET /healthz`, `GET /ready`, `GET /` all returned **HTTP 000 (no response, after ~2.8 s)** — with the frontend never started, nothing was listening on port 80, so **the site was down** until the rollback completed. `/opt/shipfast/release.json` still named the last *successful* release (`sha-dde2669`, run `50513767087`) because `deploy-remote.sh` stops at the failed `docker compose up` before rewriting it; the `.env` and the recreated containers already referenced the broken `sha-a200f59`. The broken images stay on Docker Hub as immutable `sha-a200f59` tags (never overwritten, never deployed again).
 
-**Rollback through the pipeline and registry only (no rebuild, no manual server edits):** <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514730903> ([evidence](docs/evidence/task4-rollback-and-restore.txt))
+**Run 5 — rollback through the pipeline and registry only (no rebuild, no manual server edits):** <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514730903> ([evidence](docs/evidence/task4-rollback-and-restore.txt))
 
 ```bash
 gh workflow run ci-cd.yml -f rollback_tag=sha-dde2669 --ref main
@@ -404,7 +404,7 @@ a200f59 test(backend): deliberate startup panic to verify the CD failure gate (Q
 dde2669 docs(code): document API crate root and SPA entry point
 ```
 
-The revert commit `35dc03e` was pushed to `main` and the normal push pipeline ran: **run 5** <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977> ([evidence](docs/evidence/task4-run5-restore-green.txt)) — **success**, created 17:04:42 → completed 17:07:43 UTC (**181 s / 3 m 01 s** end-to-end: validate 25 s, build-and-push 84 s with warm cache, deploy 51 s incl. 9 s health gate). It rebuilt clean images from the reverted source, pushed `sha-35dc03e` (`sha-35dc03e4213ec6638fc2e6bd9fb603149eef474d`), deployed them to EC2 and passed the health gate and external smoke test. Final production state: `release.json` → `image_tag: sha-35dc03e`, `git_revision: 35dc03e4213ec6638fc2e6bd9fb603149eef474d`, `deployed_at: 2026-12-19T17:07:29Z`, `github_run_id: 50514896977`; all three containers healthy; `http://13.236.223.72/` answering `200`. The bad commit and its images remain in Git history / Docker Hub for audit; `main` contains clean code.
+The revert commit `35dc03e` was pushed to `main` and the normal push pipeline ran: **Run 6** <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977> ([evidence](docs/evidence/task4-run6-restore-green.txt)) — **success**, created 17:04:42 → completed 17:07:43 UTC (**181 s / 3 m 01 s** end-to-end: validate 25 s, build-and-push 84 s with warm cache, deploy 51 s incl. 9 s health gate). It rebuilt clean images from the reverted source, pushed `sha-35dc03e` (`sha-35dc03e4213ec6638fc2e6bd9fb603149eef474d`), deployed them to EC2 and passed the health gate and external smoke test. Final production state: `release.json` → `image_tag: sha-35dc03e`, `git_revision: 35dc03e4213ec6638fc2e6bd9fb603149eef474d`, `deployed_at: 2026-12-19T17:07:29Z`, `github_run_id: 50514896977`; all three containers healthy; `http://13.236.223.72/` answering `200`. The bad commit and its images remain in Git history / Docker Hub for audit; `main` contains clean code.
 
 **Lessons from the drill**
 
@@ -447,9 +447,9 @@ The container memory figures are idle values and are small; the host's 442 MiB "
 
 | Flow | Measured / documented |
 |---|---|
-| **This module — full release** (validate → build & push → pull on EC2 → health gate → external smoke test), warm cache | **181 s** (run 5, final code) and **216 s** (run 3); build-and-push 84–122 s, deploy 46–51 s |
-| **This module — first run without cache** | **366 s** (run 1); **396 s** with the cache being populated (run 2) |
-| **This module — rollback** (`workflow_dispatch` with `rollback_tag`, no rebuild) | **60 s** end-to-end (deploy job 44 s), run `50514730903` |
+| **This module — full release** (validate → build & push → pull on EC2 → health gate → external smoke test), warm cache | **181 s** (Run 6, final code) and **216 s** (Run 3); build-and-push 84–122 s, deploy 46–51 s |
+| **This module — first run without cache** | **366 s** (Run 1); **396 s** with the cache being populated (Run 2) |
+| **This module — rollback** (`workflow_dispatch` with `rollback_tag`, no rebuild) | **60 s** end-to-end (deploy job 44 s), Run 5 (`50514730903`) |
 | **Module 4 — manual deployment** | **No stopwatch timing was ever recorded.** `docs/DEPLOYMENT.md` (770 lines, 19 sections, 64 code blocks, 86 non-comment command/config lines) provisions 3 EC2 instances across a VPC, installs PostgreSQL on a VM, writes a systemd unit, configures Nginx, DNS and certbot, and verifies each tier by hand on 3 SSH hosts (`docs/evidence/task5-module4-manual-runbook-baseline.txt`). |
 
 I did not invent a "before" duration: Module 4's repository contains no timing data (verified by searching every Markdown file). What can be said honestly is structural: the old flow required an operator to repeat dozens of manual steps across three servers for every change — including compiling on the application server — with no immutable artefact, no automated health gate and no tested rollback path. The new flow does all of that unattended in about **3 minutes** (under 1.5 minutes once built with warm cache for the build itself; 51 s on the server) and a developer only runs `git push`; a rollback takes **1 minute** and is a single command.
@@ -473,7 +473,7 @@ I did not invent a "before" duration: Module 4's repository contains no timing d
 
 ---
 
-## 9. Evidence index and manual screenshot checklist
+## 9. Evidence index and visual evidence (screenshots)
 
 ### 9.1 Sanitised evidence files in [`docs/evidence/`](docs/evidence)
 
@@ -490,25 +490,86 @@ I did not invent a "before" duration: Module 4's repository contains no timing d
 | [`task3-dockerhub-sha-tags.txt`](docs/evidence/task3-dockerhub-sha-tags.txt) | Docker Hub tag listing for both repositories |
 | [`task4-failure-drill.txt`](docs/evidence/task4-failure-drill.txt) | Q4.1 broken commit, failed run steps/log excerpt, EC2 state while broken, live endpoint responses, Docker Hub tags after the broken CI run |
 | [`task4-rollback-and-restore.txt`](docs/evidence/task4-rollback-and-restore.txt) | Rollback dispatch run (deploys previous SHA tag `sha-dde2669`, no rebuild), post-rollback `release.json`, `docker compose ps`, public endpoint checks |
-| [`task4-run5-restore-green.txt`](docs/evidence/task4-run5-restore-green.txt) | Revert commit `35dc03e` pushed to `main` → green run 5 (validate, build-and-push with warm cache, deploy, smoke test) |
+| [`task4-run6-restore-green.txt`](docs/evidence/task4-run6-restore-green.txt) | Revert commit `35dc03e` pushed to `main` → green Run 6 (validate, build-and-push with warm cache, deploy, smoke test) |
+| [`screenshots/`](docs/evidence/screenshots) | Visual evidence: 12 PNG screenshots (CI/CD green, failed drill, rollback, Docker Hub tags, live app + health, EC2 `docker ps` / `docker images`, GitHub repo + rendered Mermaid diagrams) — embedded in section 9.2 |
 | [`task5-ec2-runtime-measurements.txt`](docs/evidence/task5-ec2-runtime-measurements.txt) | `free -h`, `df -h`, `docker stats --no-stream`, `docker ps`, `docker images`, `docker compose ps`, `docker system df`, `ss -tln`, `release.json`, public checks, Q3.1 identification timing |
 | [`task5-module4-manual-runbook-baseline.txt`](docs/evidence/task5-module4-manual-runbook-baseline.txt) | Objective facts about the old Module 4 manual runbook (no recorded deployment timing) |
 | [`secrets-audit.txt`](docs/evidence/secrets-audit.txt) | Step 9 audit: secret-value and pattern scan over working files + full Git history, `.env` ignore check, immutable tag check, secret names, commit list |
 
-### 9.2 Screenshots to capture manually (browser / desktop)
+### 9.2 Visual evidence — captured screenshots (`docs/evidence/screenshots/`)
 
-These are the visual artefacts that cannot be produced by a text pipeline; each is linked to a real, verifiable page or command:
+All screenshots below were captured on 2026-12-19 from the real public pages and the real EC2 production host: browser screenshots were taken with headless Chromium against the live URLs, and the terminal images render verbatim `docker` / `curl` output captured over SSH from `13.236.223.72` at the time of capture. Every file is a PNG larger than 50 KB, was inspected visually, and contains **no credentials, tokens or private keys** (the public application login page is shown empty; no secrets are ever printed by the deploy scripts).
 
-| # | Screenshot | Where to capture |
+| # | Screenshot file | Source / what it proves |
 |---|---|---|
-| 1 | Green CI/CD run (all three jobs ticked) — final code run 5 | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977> (earlier green runs: [run 1](https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50512140660), [run 3](https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50513767087)) |
-| 2 | Failed Q4.1 run (red `deploy` job with the Compose health-gate error) | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514184447> |
-| 3 | Rollback run (green `deploy` only, `workflow_dispatch` `rollback_tag=sha-dde2669`) | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514730903> |
-| 4 | Docker Hub repositories with `sha-*` tags | <https://hub.docker.com/r/hredoy404x/shipfast-backend/tags> and <https://hub.docker.com/r/hredoy404x/shipfast-frontend/tags> |
-| 5 | Application in a browser via the EC2 public IP | <http://13.236.223.72/> (register/login, task dashboard) |
-| 6 | `docker ps` on EC2 | `ssh ubuntu@13.236.223.72 'docker compose -f /opt/shipfast/docker-compose.yml ps'` |
-| 7 | `docker images` sizes on EC2 (and local baseline vs production `docker images`) | `ssh ubuntu@13.236.223.72 'docker images'`; local output in `task1-image-sizes.txt` |
-| 8 | Repository page showing description, topics, MIT license, public visibility | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment> |
+| 1 | [`01-ci-cd-success.png`](docs/evidence/screenshots/01-ci-cd-success.png) | **Run 6** (`50514896977`) — full green pipeline: `validate` 25 s, `build-and-push` 1 m 24 s, `deploy` 51 s, total 3 m 1 s |
+| 2 | [`02-q4-1-failed-pipeline.png`](docs/evidence/screenshots/02-q4-1-failed-pipeline.png) | **Run 4** (`50514184447`) — CI green, `deploy` red, annotation *"Process completed with exit code 1."* |
+| 2b | [`02b-q4-1-failed-deploy-job.png`](docs/evidence/screenshots/02b-q4-1-failed-deploy-job.png) | Run 4 deploy job detail — step 8 *"Pull SHA-tagged images and recreate stack on EC2"* failed at the Compose health gate; steps 9–11 (health gate, smoke test, prune) skipped |
+| 3 | [`03-q4-1-rollback-success.png`](docs/evidence/screenshots/03-q4-1-rollback-success.png) | **Run 5** (`50514730903`) — `workflow_dispatch` rollback: validate/build skipped, deploy green (44 s) |
+| 4 | [`04-dockerhub-backend-tags.png`](docs/evidence/screenshots/04-dockerhub-backend-tags.png) | Docker Hub `hredoy404x/shipfast-backend` tags — immutable `sha-<7>` and `sha-<40>` tags for every commit |
+| 5 | [`05-dockerhub-frontend-tags.png`](docs/evidence/screenshots/05-dockerhub-frontend-tags.png) | Docker Hub `hredoy404x/shipfast-frontend` tags — immutable `sha-*` tags (`latest` alongside SHA, plus the noted early `local-dev` tag) |
+| 6 | [`06-live-app-ec2.png`](docs/evidence/screenshots/06-live-app-ec2.png) | Live application at `http://13.236.223.72/` — Nexora sign-in UI served by the EC2 stack (empty form, no credentials) |
+| 6b | [`06b-live-health-endpoints.png`](docs/evidence/screenshots/06b-live-health-endpoints.png) | Live `curl -i` of `/healthz` → `200 healthy` and `/ready` → `200 {"status":"ready","service":"nexora-api"}` |
+| 7 | [`07-ec2-docker-ps.png`](docs/evidence/screenshots/07-ec2-docker-ps.png) | Real SSH capture on EC2: `docker compose ps` and `docker ps` — all three containers `Up … (healthy)` on `sha-35dc03e`; only frontend publishes port 80 |
+| 8 | [`08-ec2-docker-images.png`](docs/evidence/screenshots/08-ec2-docker-images.png) | Real SSH capture on EC2: `docker images` (backend **26.6 MB** disk / 7.71 MB content, frontend **82 MB** / 23.2 MB) and `docker system df` |
+| 9 | [`09-github-repo-overview.png`](docs/evidence/screenshots/09-github-repo-overview.png) | GitHub repository page — Public badge, description, 9 topics, MIT license, README header/tables and both Mermaid diagrams rendered |
+| 9b | [`09b-readme-mermaid-diagrams.png`](docs/evidence/screenshots/09b-readme-mermaid-diagrams.png) | Close-up of the rendered Mermaid runtime-topology and CI/CD pipeline diagrams on GitHub |
+
+#### 9.2.1 Full green CI/CD run — Run #6 (`50514896977`, final code commit `35dc03e`)
+
+This is the complete three-job pipeline for the final code state: `validate` (lint, 29 Vitest tests, `cargo fmt --check`), `build-and-push` (both images to Docker Hub with immutable SHA tags, warm GHA cache) and `deploy` (SSH pull of the exact SHA images, health gate, external smoke test, prune) — all green. ([Run URL](https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514896977))
+
+![Full green CI/CD Run #6 — validate, build-and-push and deploy all successful](docs/evidence/screenshots/01-ci-cd-success.png)
+
+#### 9.2.2 Q4.1 — failed deploy run #4 (`50514184447`)
+
+Run #4 shows CI passing while the `deploy` job fails on the deliberately broken commit `a200f59`. The deploy job detail (second image) shows step 8 (*Pull SHA-tagged images and recreate stack on EC2*) failed when Compose's health-gated `depends_on` refused to start the frontend because the backend container was unhealthy; the post-deploy health gate, smoke test and prune steps were skipped. The full Compose error and the production state while broken are in [`task4-failure-drill.txt`](docs/evidence/task4-failure-drill.txt). ([Run URL](https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514184447))
+
+![Failed Q4.1 run #4 — validate and build-and-push succeeded, deploy failed](docs/evidence/screenshots/02-q4-1-failed-pipeline.png)
+
+![Failed deploy job detail — step 8 failed at the Compose health gate](docs/evidence/screenshots/02b-q4-1-failed-deploy-job.png)
+
+#### 9.2.3 Q4.1 — rollback run #5 (`50514730903`)
+
+Pipeline-only rollback via `gh workflow run ci-cd.yml -f rollback_tag=sha-dde2669`: `validate` and `build-and-push` are skipped, only the `deploy` job runs (44 s) and redeploys the previously built `sha-dde2669` images from Docker Hub — all three containers healthy and HTTP 200 again. ([Run URL](https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions/runs/50514730903))
+
+![Rollback Run #5 — validate and build skipped, deploy successful](docs/evidence/screenshots/03-q4-1-rollback-success.png)
+
+#### 9.2.4 Docker Hub — immutable SHA tags
+
+Both repositories show the per-commit immutable tags: `sha-2cef980`, `sha-bdfdc9c`, `sha-dde2669`, `sha-a200f59` (the drill commit, kept for audit) and `sha-35dc03e` (final), each in short `sha-<7>` form for deployment and full 40-character form for traceability, plus the convenience `latest` tag that the deployment pipeline never uses. The frontend repository also shows the early manual `local-dev` tag explained in section 7.3. ([Backend tags](https://hub.docker.com/r/hredoy404x/shipfast-backend/tags) · [Frontend tags](https://hub.docker.com/r/hredoy404x/shipfast-frontend/tags))
+
+![Docker Hub backend tags page showing immutable sha-* tags](docs/evidence/screenshots/04-dockerhub-backend-tags.png)
+
+![Docker Hub frontend tags page showing immutable sha-* tags](docs/evidence/screenshots/05-dockerhub-frontend-tags.png)
+
+#### 9.2.5 Live application and health endpoints on EC2 (`http://13.236.223.72/`)
+
+The live stack served by the frontend container (Nginx on port 80 → backend → PostgreSQL). The sign-in page is the public entry point of the Nexora task manager; the health images show the real HTTP responses from `/healthz` and `/ready` through the same public endpoint.
+
+![Live ShipFast/Nexora application served from the EC2 public IP](docs/evidence/screenshots/06-live-app-ec2.png)
+
+![Live HTTP health checks — /healthz 200 healthy and /ready 200 ready](docs/evidence/screenshots/06b-live-health-endpoints.png)
+
+#### 9.2.6 EC2 production host — `docker compose ps` and `docker ps`
+
+Verbatim output captured over SSH from the production EC2 host (`ubuntu@ip-172-31-33-16`, `ap-southeast-2`, `t3.micro`): all three containers are `Up … (healthy)` on the final immutable tag `sha-35dc03e`; only the frontend publishes a host port (`0.0.0.0:80->8080/tcp`), while the backend and database show only their internal ports.
+
+![EC2 docker compose ps and docker ps output showing three healthy containers on sha-35dc03e](docs/evidence/screenshots/07-ec2-docker-ps.png)
+
+#### 9.2.7 EC2 production host — `docker images` and `docker system df`
+
+Verbatim `docker images` output on the production EC2 host showing the small multi-stage images (backend **26.6 MB** disk / 7.71 MB compressed content; frontend **82 MB** disk / 23.2 MB content; PostgreSQL 418 MB) next to the single-stage baselines measured in Task 1 (backend 3.45 GB, frontend 1.84 GB). `docker system df` confirms 11 images, 554.1 MB total, and only 40.1 MB reclaimable.
+
+![EC2 docker images and docker system df output showing the small production image sizes](docs/evidence/screenshots/08-ec2-docker-images.png)
+
+#### 9.2.8 GitHub repository overview and rendered Mermaid diagrams
+
+The public repository page shows the **Public** badge, the required description, all 9 topics, the **MIT license**, the README header/deliverables table, and both Mermaid diagrams rendered natively by GitHub (runtime topology and CI/CD pipeline). The close-up shows the two rendered diagrams clearly.
+
+![GitHub repository overview — public, description, topics, MIT license, README header and rendered Mermaid diagrams](docs/evidence/screenshots/09-github-repo-overview.png)
+
+![Rendered Mermaid architecture and CI/CD diagrams in the GitHub README](docs/evidence/screenshots/09b-readme-mermaid-diagrams.png)
 
 ---
 
@@ -520,11 +581,11 @@ These are the visual artefacts that cannot be produced by a text pipeline; each 
 | `.env`, PEM keys, `node_modules`, build output, keystores in the repository | **None** — `.env` and `frontend/node_modules/` are ignored (`.gitignore`); `.env.example` contains placeholders only |
 | `latest`-only or mutable image references | **None** — Compose uses `${BACKEND_IMAGE}:${IMAGE_TAG}` / `${FRONTEND_IMAGE}:${IMAGE_TAG}` with required (`:?`) variables; the deploy job accepts only `^sha-[0-9a-f]{7}([0-9a-f]{33})?$`; `deploy-remote.sh` independently refuses `latest`/empty; CI pushes `sha-<7>`, `sha-<40>` and (non-PR only) `latest` |
 | GitHub repository metadata | **Public**, description *"Operation Container Shift — Production-ready multi-stage Dockerization and automated GitHub Actions CI/CD pipeline for the ShipFast Ltd. three-tier app on AWS EC2."*, 9 topics (`aws-ec2`, `cicd`, `containerization`, `devops`, `docker`, `docker-compose`, `docker-hub`, `github-actions`, `three-tier-architecture`), license **MIT** (`LICENSE`, detected by GitHub) |
-| Branch / pipeline state | Everything pushed to `main`; final code commit `35dc03e` → run 5 **success** (validate, build-and-push, deploy, health gate, smoke test); the broken drill commit `a200f59` remains in history (reverted, never force-pushed) |
+| Branch / pipeline state | Everything pushed to `main`; final code commit `35dc03e` → Run 6 **success** (validate, build-and-push, deploy, health gate, smoke test); rollback = Run 5 (`50514730903`), failed drill = Run 4 (`50514184447`) whose broken commit `a200f59` remains in history (reverted, never force-pushed) |
 | GitHub Actions secrets | Exactly the 8 names in section 4.3 — names only, values never printed or committed |
 | Live host state | `IMAGE_TAG=sha-35dc03e`, all three containers healthy, `/opt/shipfast/.env` mode `600`, public endpoints `/healthz`, `/ready`, `/` → HTTP 200 |
 
-The README/evidence documentation commit that published this section is docs-only and was pushed with `[skip ci]` so that it does not trigger a redundant rebuild-and-deploy; the latest pipeline run for the application code is run 5 (success).
+The README/evidence documentation commits that published this section are docs-only and were pushed with `[skip ci]` so that they do not trigger a redundant rebuild-and-deploy; the latest pipeline run for the application code is Run 6 (`50514896977`, success).
 
 ---
 
