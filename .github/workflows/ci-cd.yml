@@ -110,6 +110,10 @@ jobs:
           file: ./backend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.backend_tags }}
+          # Q3.2 layer caching: restore/save BuildKit layers in the GitHub Actions cache.
+          # A dedicated scope per image keeps backend and frontend caches independent.
+          cache-from: type=gha,scope=shipfast-backend
+          cache-to: type=gha,mode=max,scope=shipfast-backend
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -123,6 +127,9 @@ jobs:
           file: ./frontend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.frontend_tags }}
+          # Q3.2 layer caching (independent scope for the frontend image).
+          cache-from: type=gha,scope=shipfast-frontend
+          cache-to: type=gha,mode=max,scope=shipfast-frontend
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
