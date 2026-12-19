@@ -1,3 +1,9 @@
+//! ShipFast (Nexora) API server entry point.
+//!
+//! Axum HTTP layer, SQLx/PostgreSQL persistence and embedded migrations.
+//! All runtime configuration is supplied through environment variables; no
+//! credentials are compiled into the binary or the container image.
+
 mod auth;
 mod auth_handlers;
 mod db;
