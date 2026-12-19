@@ -20,7 +20,6 @@ use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitEx
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    panic!("deliberate Q4.1 startup failure drill");
     dotenvy::dotenv().ok();
 
     tracing_subscriber::registry()
