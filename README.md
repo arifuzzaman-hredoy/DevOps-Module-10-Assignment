@@ -9,7 +9,7 @@ Production-ready multi-stage containerization and an automated GitHub Actions CI
 | **Application** | Nexora three-tier task manager — React + Vite + TypeScript frontend, Rust/Axum backend, PostgreSQL 16 database |
 | **Source repository** | [arifuzzaman-hredoy/DevOps-Module-4-Assignment](https://github.com/arifuzzaman-hredoy/DevOps-Module-4-Assignment) (clean clone, no `.env` or build artefacts copied) |
 | **Repository** | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment> |
-| **Live application (AWS EC2)** | <http://13.236.223.72/> |
+| **Live application (AWS EC2)** | <http://13.236.223.72/> — live during development, testing and screenshot capture; **torn down after submission evidence was pushed** (instance terminated, EIP released — see section 9.4), so the URL is no longer reachable |
 | **Backend image (Docker Hub)** | <https://hub.docker.com/r/hredoy404x/shipfast-backend> |
 | **Frontend image (Docker Hub)** | <https://hub.docker.com/r/hredoy404x/shipfast-frontend> |
 | **Actions runs** | <https://github.com/arifuzzaman-hredoy/DevOps-Module-10-Assignment/actions> |
@@ -495,6 +495,7 @@ I did not invent a "before" duration: Module 4's repository contains no timing d
 | [`task5-ec2-runtime-measurements.txt`](docs/evidence/task5-ec2-runtime-measurements.txt) | `free -h`, `df -h`, `docker stats --no-stream`, `docker ps`, `docker images`, `docker compose ps`, `docker system df`, `ss -tln`, `release.json`, public checks, Q3.1 identification timing |
 | [`task5-module4-manual-runbook-baseline.txt`](docs/evidence/task5-module4-manual-runbook-baseline.txt) | Objective facts about the old Module 4 manual runbook (no recorded deployment timing) |
 | [`secrets-audit.txt`](docs/evidence/secrets-audit.txt) | Step 9 audit: secret-value and pattern scan over working files + full Git history, `.env` ignore check, immutable tag check, secret names, commit list |
+| [`aws-teardown.txt`](docs/evidence/aws-teardown.txt) | Post-submission AWS teardown in `ap-southeast-2`: pre-teardown inventory, termination of the EC2 instance, deletion of the root EBS volume, release of the Elastic IP, deletion of the Security Group and key pair, and post-teardown verification showing zero billable Module 10 resources remain |
 
 ### 9.2 Visual evidence — captured screenshots (`docs/evidence/screenshots/`)
 
@@ -545,7 +546,7 @@ Both repositories show the per-commit immutable tags: `sha-2cef980`, `sha-bdfdc9
 
 #### 9.2.5 Live application and health endpoints on EC2 (`http://13.236.223.72/`)
 
-The live stack served by the frontend container (Nginx on port 80 → backend → PostgreSQL). The sign-in page is the public entry point of the Nexora task manager; the health images show the real HTTP responses from `/healthz` and `/ready` through the same public endpoint.
+The live stack served by the frontend container (Nginx on port 80 → backend → PostgreSQL). The sign-in page is the public entry point of the Nexora task manager; the health images show the real HTTP responses from `/healthz` and `/ready` through the same public endpoint. These captures were taken while the host was running; the instance and Elastic IP were torn down afterwards (section 9.4).
 
 ![Live ShipFast/Nexora application served from the EC2 public IP](docs/evidence/screenshots/06-live-app-ec2.png)
 
@@ -583,9 +584,26 @@ The public repository page shows the **Public** badge, the required description,
 | GitHub repository metadata | **Public**, description *"Operation Container Shift — Production-ready multi-stage Dockerization and automated GitHub Actions CI/CD pipeline for the ShipFast Ltd. three-tier app on AWS EC2."*, 9 topics (`aws-ec2`, `cicd`, `containerization`, `devops`, `docker`, `docker-compose`, `docker-hub`, `github-actions`, `three-tier-architecture`), license **MIT** (`LICENSE`, detected by GitHub) |
 | Branch / pipeline state | Everything pushed to `main`; final code commit `35dc03e` → Run 6 **success** (validate, build-and-push, deploy, health gate, smoke test); rollback = Run 5 (`50514730903`), failed drill = Run 4 (`50514184447`) whose broken commit `a200f59` remains in history (reverted, never force-pushed) |
 | GitHub Actions secrets | Exactly the 8 names in section 4.3 — names only, values never printed or committed |
-| Live host state | `IMAGE_TAG=sha-35dc03e`, all three containers healthy, `/opt/shipfast/.env` mode `600`, public endpoints `/healthz`, `/ready`, `/` → HTTP 200 |
+| Live host state (at capture) | `IMAGE_TAG=sha-35dc03e`, all three containers healthy, `/opt/shipfast/.env` mode `600`, public endpoints `/healthz`, `/ready`, `/` → HTTP 200; the host was terminated after evidence capture (section 9.4) |
 
 The README/evidence documentation commits that published this section are docs-only and were pushed with `[skip ci]` so that they do not trigger a redundant rebuild-and-deploy; the latest pipeline run for the application code is Run 6 (`50514896977`, success).
+
+---
+
+### 9.4 Post-submission AWS teardown — zero billable resources remain (`ap-southeast-2`)
+
+Only after all screenshots were captured, inspected, embedded in this README and pushed to `origin/main` (`dfdca51`), the Module 10 AWS resources were removed. Full before/after CLI output is in [`docs/evidence/aws-teardown.txt`](docs/evidence/aws-teardown.txt); teardown ran 2026-12-19 17:49–17:51 UTC in account `210041263845`, region `ap-southeast-2`.
+
+| Resource | Identifier | Action | Verified result |
+|---|---|---|---|
+| EC2 instance (t3.micro, Ubuntu 24.04, `Project=DevOps-Module-10-Assignment`) | `i-0a8559bcbd455571d` | `terminate-instances` + `wait instance-terminated` (33 s) | State `terminated` (*User initiated 2026-12-19 17:49:50 GMT*) |
+| Root EBS volume (20 GB gp3, `DeleteOnTermination=true`) | `vol-02b7154d4eb815606` | Deleted automatically on termination | `describe-volumes` → NotFound; all volumes in region `[]` |
+| Elastic IP | `eipalloc-0eaaf68b99e7cd30c` (`13.236.223.72`, `ShipFast-Module10-EIP`) | `release-address` | All addresses in region `[]` |
+| Security group | `sg-0c5063302e83dcabc` (`shipfast-module10-sg`) | Verified no ENIs attached, then `delete-security-group` | `{"Return": true}`; only the pre-existing default SG remains |
+| EC2 key pair | `shipfast-module10-key` (`key-043b3a32338291fb6`) | `delete-key-pair` | `{"Return": true}`; key pairs in region `[]` |
+| Load balancers (ELBv2/classic), NAT gateways, EBS snapshots | — | None existed (inventory) | `[]` before and after |
+
+**Post-teardown verification (all queried after deletion):** non-terminated EC2 instances `[]`; Elastic IPs `[]`; EBS volumes `[]`; ELBv2 / classic load balancers `[]`; NAT gateways `[]`; owned snapshots `[]`; key pairs `[]`; security groups only the default `sg-0e9b354e18267359d`. The pre-existing default VPC (`vpc-0e7790a9ce56b842b`) and its default security group were not touched. **Zero billable Module 10 resources remain running.** The local private key, database password file and temporary Docker Hub credential file were deleted from the workstation afterwards; the temporary Docker Hub PAT (`module10`) can be revoked/rotated independently once grading is complete.
 
 ---
 
